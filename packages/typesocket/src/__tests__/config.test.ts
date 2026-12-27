@@ -43,6 +43,18 @@ describe('socketConfigFromEnv', () => {
     ).toBe(true)
   })
 
+  it('parses LEADER_ONLY and LEADER_NAME', () => {
+    expect(
+      socketConfigFromEnv('S_', { S_LEADER_ONLY: 'true' }).leaderOnly
+    ).toBe(true)
+    expect(
+      socketConfigFromEnv('S_', { S_LEADER_ONLY: 'false' }).leaderOnly
+    ).toBe(false)
+    expect(
+      socketConfigFromEnv('S_', { S_LEADER_NAME: 'chat' }).leaderName
+    ).toBe('chat')
+  })
+
   it('ignores a non-numeric numeric var rather than yielding NaN', () => {
     expect(socketConfigFromEnv('S_', { S_RECONNECTION_DELAY: 'soon' })).toEqual(
       {}

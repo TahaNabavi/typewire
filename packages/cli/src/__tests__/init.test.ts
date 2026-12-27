@@ -206,6 +206,15 @@ describe('packagesFor', () => {
     expect(runtime).not.toContain('@tahanabavi/type-devtools')
   })
 
+  it('adds tab sync only beside the query layer', async () => {
+    const info = await project({ name: 'app' })
+    const withQuery = packagesFor(featureSet('query', 'sync'), info)
+    const alone = packagesFor(featureSet('sync'), info)
+
+    expect(withQuery.runtime).toContain('@tahanabavi/typewire-sync')
+    expect(alone.runtime).not.toContain('@tahanabavi/typewire-sync')
+  })
+
   it('never re-installs what the project already has', async () => {
     const info = await project({
       dependencies: { '@tahanabavi/typefetch': '^2.0.0' },
@@ -257,6 +266,27 @@ describe('buildPlan', () => {
     expect(
       paths(buildPlan({ project: node, features: featureSet('query') }))
     ).not.toContain('typewire/provider.tsx')
+  })
+
+  it('attaches tab sync to the query client only when selected', async () => {
+    const info = await project({ name: 'acme-shop' }, { 'tsconfig.json': '{}' })
+
+    const plain = buildPlan({ project: info, features: featureSet('query') })
+    const synced = buildPlan({
+      project: info,
+      features: featureSet('query', 'sync'),
+    })
+
+    expect(contentOf(plain, 'query.ts')).not.toContain('syncQueryClient')
+    expect(contentOf(synced, 'query.ts')).toContain(
+      'import { syncQueryClient } from "@tahanabavi/typewire-sync/query";'
+    )
+    expect(contentOf(synced, 'query.ts')).toContain(
+      'export const tabSync = syncQueryClient(queryClient, {\n  name: "acme-shop",\n});'
+    )
+    expect(contentOf(synced, 'index.ts')).toContain(
+      'export { queryClient, tabSync } from "./query";'
+    )
   })
 
   it('writes JavaScript files for a project without TypeScript', async () => {
@@ -515,6 +545,27 @@ describe('runInit', () => {
     ).rejects.toThrow(/Unknown --features value "graphq"[\s\S]*Available here/)
   })
 
+  it('rejects --features sync without the query layer', async () => {
+    await project({ name: 'app' }, { 'tsconfig.json': '{}' })
+
+    await expect(runInit({ cwd: root, features: ['sync'] })).rejects.toThrow(
+      /"sync" feature needs the query layer/
+    )
+  })
+
+  it('accepts --features query,sync without asking', async () => {
+    await project({ name: 'app' }, { 'tsconfig.json': '{}' })
+
+    const results = await runInit({ cwd: root, features: ['query', 'sync'] })
+
+    expect(results.map((r) => r.path.split(/[\\/]/).pop())).toContain(
+      'query.ts'
+    )
+    await expect(
+      readFile(join(root, 'typewire', 'query.ts'), 'utf8')
+    ).resolves.toContain('syncQueryClient')
+  })
+
   it('rejects a feature that does not apply to this project', async () => {
     // devtools is React-only. Accepting it in an Express project would scaffold
     // a .tsx file that cannot compile.
@@ -548,6 +599,57 @@ describe('runInit', () => {
 
     expect(written()).toMatch(/\[✓\] Query layer/)
     expect(written()).toMatch(/\[ \] typesocket/)
+  })
+
+  it('asks one follow-up question about tab sync after the query layer', async () => {
+    await project(
+      {
+        name: 'app',
+        dependencies: { react: '19' },
+        devDependencies: { typescript: '^5' },
+      },
+      { 'tsconfig.json': '{}' }
+    )
+
+    // "2" is the query layer in the numbered list, then yes to tab sync,
+    // then yes to writing the files.
+    const { streams, written } = fakeTerminal(['2', 'y', 'y'])
+    const results = await runInit({ cwd: root, streams })
+
+    expect(results.map((r) => r.path.split(/[\\/]/).pop())).toContain(
+      'query.ts'
+    )
+    expect(written()).toContain('Mirror the query cache across browser tabs?')
+    await expect(
+      readFile(join(root, 'typewire', 'query.ts'), 'utf8')
+    ).resolves.toContain('syncQueryClient')
+  })
+
+  it('leaves tab sync off when the follow-up is declined', async () => {
+    await project(
+      {
+        name: 'app',
+        dependencies: { react: '19' },
+        devDependencies: { typescript: '^5' },
+      },
+      { 'tsconfig.json': '{}' }
+    )
+
+    const { streams } = fakeTerminal(['2', 'n', 'y'])
+    await runInit({ cwd: root, streams })
+
+    await expect(
+      readFile(join(root, 'typewire', 'query.ts'), 'utf8')
+    ).resolves.not.toContain('syncQueryClient')
+  })
+
+  it('does not ask about tab sync when no query client is scaffolded', async () => {
+    await project({ name: 'app' }, { 'tsconfig.json': '{}' })
+
+    const { streams, written } = fakeTerminal(['', 'y'])
+    await runInit({ cwd: root, streams })
+
+    expect(written()).not.toContain('Mirror the query cache across browser tabs?')
   })
 
   it('writes nothing when the confirmation is declined', async () => {

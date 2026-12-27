@@ -77,6 +77,73 @@ describe('query client seams', () => {
 
       expect(endpoint.calls).toEqual([{ id: '1' }])
     })
+
+    it('installs a gate after construction for existing and new queries', async () => {
+      const client = new QueryClient()
+      const endpoint = makeEndpoint('user.getUser', async () => ({ id: '1' }))
+      const seen: GateContext[] = []
+
+      // Build the query cache entry first; setGate must reach it too.
+      client.setQueryData(endpoint, { id: '1' }, { id: 'stale' })
+      const previous = client.setGate((ctx, run) => {
+        seen.push(ctx)
+        return run()
+      })
+
+      expect(previous).toBeUndefined()
+      expect(typeof client.getGate()).toBe('function')
+      await client.fetchQuery(endpoint, { id: '1' })
+      expect(seen).toHaveLength(1)
+      expect(seen[0]?.endpointId).toBe('user.getUser')
+    })
+
+    it('restores the previous gate when detached', async () => {
+      const first: GateContext[] = []
+      const second: GateContext[] = []
+      const client = new QueryClient({
+        gate: (ctx, run) => {
+          first.push(ctx)
+          return run()
+        },
+      })
+      const endpoint = makeEndpoint('user.getUser', async () => ({ id: '1' }))
+
+      const previous = client.setGate((ctx, run) => {
+        second.push(ctx)
+        return run()
+      })
+      expect(previous).toBeDefined()
+      await client.fetchQuery(endpoint, { id: '1' })
+      expect(first).toHaveLength(0)
+      expect(second).toHaveLength(1)
+
+      client.setGate(previous)
+      await client.fetchQuery(endpoint, { id: '1' })
+      expect(first).toHaveLength(1)
+      expect(second).toHaveLength(1)
+    })
+
+    it('reads the current gate for mutations created before installation', async () => {
+      const client = new QueryClient()
+      const update = makeEndpoint('user.updateUser', async () => ({ ok: true }))
+      const observer = client.watchMutation(update)
+      const seen: GateContext[] = []
+
+      client.setGate((ctx, run) => {
+        seen.push(ctx)
+        return run()
+      })
+      await observer.mutateAsync({ id: '1' })
+
+      expect(seen).toEqual([
+        {
+          key: buildQueryKey('user.updateUser', { id: '1' }),
+          endpointId: 'user.updateUser',
+          input: { id: '1' },
+          kind: 'mutation',
+        },
+      ])
+    })
   })
 
   describe('setQueryData updatedAt', () => {
@@ -129,6 +196,32 @@ describe('query client seams', () => {
 
     it('returns undefined when no sources are configured', () => {
       expect(new QueryClient().resolveSource('user.getUser')).toBeUndefined()
+    })
+
+    it('falls back to an endpoint the cache has already seen', () => {
+      const endpoint = makeEndpoint('user.getUser', async () => ({ id: '1' }))
+      const client = new QueryClient()
+
+      client.setQueryData(endpoint, { id: '1' }, { id: 'stale' })
+
+      expect(client.getSources()).toBeUndefined()
+      expect(client.resolveSource('user.getUser')).toBe(endpoint)
+    })
+
+    it('replaces and restores the source resolver', () => {
+      const first = makeEndpoint('user.getUser', async () => ({ id: '1' }))
+      const second = makeEndpoint('user.getUser', async () => ({ id: '2' }))
+      const client = new QueryClient({
+        sources: { 'user.getUser': first },
+      })
+
+      const previous = client.setSources({ 'user.getUser': second })
+      expect(previous).toEqual({ 'user.getUser': first })
+      expect(client.getSources()).toEqual({ 'user.getUser': second })
+      expect(client.resolveSource('user.getUser')).toBe(second)
+
+      client.setSources(previous)
+      expect(client.resolveSource('user.getUser')).toBe(first)
     })
 
     it('collectSources walks a modules tree and keys leaves by id', () => {

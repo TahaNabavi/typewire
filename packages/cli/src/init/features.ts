@@ -10,6 +10,7 @@ export type FeatureId =
   | 'devtools'
   | 'permission'
   | 'nestjs'
+  | 'sync'
 
 /**
  * The one place a package name appears.
@@ -31,6 +32,7 @@ export const PACKAGES = {
   devtools: '@tahanabavi/type-devtools',
   permission: '@tahanabavi/type-permission',
   nestjs: '@tahanabavi/typewire-nestjs',
+  sync: '@tahanabavi/typewire-sync',
   cli: '@tahanabavi/typewire-cli',
 } as const
 
@@ -140,6 +142,8 @@ export function packagesFor(
   }
 
   if (features.has('query') && project.react) runtime.add(PACKAGES.react)
+  // Sync attaches to a query client; it is never a standalone feature.
+  if (features.has('query') && features.has('sync')) runtime.add(PACKAGES.sync)
 
   return {
     runtime: [...runtime].filter((name) => !project.installed.has(name)),

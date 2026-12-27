@@ -334,6 +334,22 @@ export type SocketClientConfig = {
   /** socket.io endpoint path. Defaults to `/socket.io`. */
   path?: string
   autoConnect?: boolean
+  /**
+   * One socket per browser: elect a leader tab over Web Locks, keep the one
+   * real Socket.IO connection there, and fan inbound frames to the other tabs
+   * over `BroadcastChannel`. Each tab still validates, authorizes, and
+   * instruments its own frames; emits and acks are routed through the leader.
+   *
+   * Falls back to one socket per tab when `window`, Web Locks, or
+   * `BroadcastChannel` is unavailable (SSR, older browsers).
+   */
+  leaderOnly?: boolean
+  /**
+   * Namespace for the leader lock and channel. Defaults to `url`, which is the
+   * right choice unless two clients on the same page share a URL with
+   * different roles or auth.
+   */
+  leaderName?: string
   reconnection?: boolean
   reconnectionAttempts?: number
   reconnectionDelay?: number

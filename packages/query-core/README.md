@@ -59,6 +59,26 @@ origin's timestamp rather than looking freshly fetched. Each of these is a hook
 a sync or offline adapter attaches to; none is needed to use the engine on its
 own.
 
+An adapter can also attach **after** the client exists, which is what
+`syncQueryClient(client)` does:
+
+```ts
+const previousGate = client.setGate((ctx, run) => run())
+client.getGate() // the installed gate, if any
+
+const previousSources = client.setSources({ 'user.getUser': getUser })
+client.getSources() // the installed resolver, if any
+
+client.setGate(previousGate) // restore the prior layer on detach
+client.setSources(previousSources)
+```
+
+`setGate` reaches every query already in the cache (and future ones) and is read
+at call time by mutations already created, so installing later cannot miss an
+in-flight observer. `resolveSource(id)` first asks the configured resolver, then
+falls back to the endpoint the cache last saw for that id — so a mounted
+endpoint resolves even when no `sources` map was configured.
+
 ## Reading
 
 ```ts
@@ -113,8 +133,9 @@ const send = client.watchMutation(socket.modules.chat.sendMessage)
   `removeQueries` take `{ endpointId, input, predicate }`.
 - **A cache event bus** — `client.subscribe(event => …)` powers devtools,
   persistence, and logging without wrapping the engine.
-- **Cross-tab seams** — a `gate` wraps every fetch and mutation, `sources`
-  resolves an id back to its endpoint, and the `removed` event carries a
+- **Cross-tab seams** — a `gate` wraps every fetch and mutation (installable via
+  `setGate`), `sources` resolves an id back to its endpoint (with a
+  last-seen-cache fallback and `setSources`), and the `removed` event carries a
   `reason` (`"gc"` vs `"explicit"`). The hooks a sync or offline adapter needs,
   all zero-cost when unused.
 

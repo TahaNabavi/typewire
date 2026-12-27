@@ -54,6 +54,7 @@ being the same thing:
 | ----------- | -------------------------------------------------------------------------------------- | ----------------------------------- |
 | `source`    | which **client** produced it — `http` (typefetch) or `ws` (typesocket)                 | always present                      |
 | `transport` | which **wire** carried it — `http`, `graphql`, `grpc`, or a third-party adapter's name | present when the client reports one |
+| `tab`       | which **browser tab** produced it — the sync layer's runtime axis                      | present when the event reports one  |
 
 The distinction is load-bearing rather than pedantic. `source` is the key space
 for overrides and correlation ids, so it must stay stable per client — an

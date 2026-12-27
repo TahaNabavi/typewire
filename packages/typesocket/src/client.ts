@@ -22,6 +22,10 @@ import {
   SocketValidationError,
   SocketWaitTimeoutError,
 } from './errors'
+import {
+  createLeaderOnly,
+  type LeaderOnlyCoordinator,
+} from './leader-only'
 import type {
   ClientToServerDef,
   EmitApi,
@@ -82,6 +86,8 @@ export class SocketClient<C extends SocketContracts> {
   private socket: Socket | null = null
   private readonly config: SocketClientConfig
   private readonly ioOptions: Record<string, unknown>
+  /** Shared-connection coordinator when `leaderOnly` is active in this env. */
+  private readonly shared: LeaderOnlyCoordinator | null
 
   /** Wire event name → the user handlers attached to it. */
   private readonly handlers = new Map<string, Set<HandlerEntry>>()
@@ -127,6 +133,18 @@ export class SocketClient<C extends SocketContracts> {
 
     this.config = resolveSocketConfig(config)
     this.ioOptions = toIoOptions(this.config)
+    this.shared = this.config.leaderOnly
+      ? createLeaderOnly(this.config.leaderName ?? this.config.url, {
+          openLeaderSocket: () => this.openSharedLeaderSocket(),
+          closeLeaderSocket: () => this.closeSharedLeaderSocket(),
+          getLeaderSocket: () => this.socket,
+          onSharedConnect: (socketId) => this.handleSharedConnect(socketId),
+          onSharedDisconnect: (reason) => this.handleDisconnect(reason),
+          onSharedConnectError: (error) => this.handleConnectError(error),
+          onSharedInbound: (event, payload) =>
+            this.dispatchers.get(event)?.(payload),
+        })
+      : null
     this.middlewares = [...(options.middlewares ?? [])]
     this.outboundAuthorizer = options.authorizeOutbound
 
@@ -150,16 +168,17 @@ export class SocketClient<C extends SocketContracts> {
    * one it reuses the existing socket rather than leaking a second.
    */
   public connect(): this {
+    if (this.shared) {
+      this.shared.connect()
+      return this
+    }
+
     if (this.socket) {
       if (!this.socket.connected) this.socket.connect()
       return this
     }
 
-    this.socket = io(this.config.url, this.ioOptions)
-    this.bindLifecycle(this.socket)
-    for (const [event, dispatcher] of this.dispatchers) {
-      this.socket.on(event, dispatcher)
-    }
+    this.openSocket(false)
     return this
   }
 
@@ -170,6 +189,10 @@ export class SocketClient<C extends SocketContracts> {
    * — the registry, not the socket, owns subscriptions.
    */
   public disconnect(): this {
+    if (this.shared) {
+      this.shared.disconnect()
+      return this
+    }
     if (!this.socket) return this
     this.socket.removeAllListeners()
     this.socket.disconnect()
@@ -189,6 +212,7 @@ export class SocketClient<C extends SocketContracts> {
    */
   public destroy(): void {
     this.disconnect()
+    this.shared?.destroy()
     this.handlers.clear()
     this.queue.length = 0
     this.middlewares = []
@@ -200,10 +224,12 @@ export class SocketClient<C extends SocketContracts> {
   }
 
   public get connected(): boolean {
+    if (this.shared) return this.shared.isConnected()
     return this.socket?.connected ?? false
   }
 
   public get id(): string | undefined {
+    if (this.shared) return this.shared.socketId()
     return this.socket?.id
   }
 
@@ -239,24 +265,79 @@ export class SocketClient<C extends SocketContracts> {
     return () => void this.lifecycle.connectError.delete(handler)
   }
 
-  private bindLifecycle(socket: Socket): void {
+  private openSocket(sharedLeader: boolean): void {
+    const socket = io(this.config.url, this.ioOptions)
+    this.socket = socket
+    this.bindLifecycle(socket, sharedLeader)
+    for (const [event, dispatcher] of this.dispatchers) {
+      if (sharedLeader) {
+        socket.on(event, (raw: unknown) => {
+          this.shared?.broadcastInbound(event, raw)
+          dispatcher(raw)
+        })
+      } else {
+        socket.on(event, dispatcher)
+      }
+    }
+  }
+
+  private openSharedLeaderSocket(): Socket {
+    this.openSocket(true)
+    return this.socket!
+  }
+
+  private closeSharedLeaderSocket(): void {
+    const socket = this.socket
+    if (!socket) return
+    this.socket = null
+    socket.removeAllListeners()
+    socket.disconnect()
+  }
+
+  private handleConnect(info: { socketId?: string; attempt: number }): void {
+    this.publish({ type: 'connect', ts: Date.now(), ...info })
+    this.log('🟢 connected', info)
+    this.flushQueue()
+    for (const handler of [...this.lifecycle.connect]) {
+      this.safely(() => handler(info), 'onConnect')
+    }
+  }
+
+  private handleDisconnect(reason: string): void {
+    this.publish({ type: 'disconnect', ts: Date.now(), reason })
+    this.log('🔴 disconnected', reason)
+    for (const handler of [...this.lifecycle.disconnect]) {
+      this.safely(() => handler(reason), 'onDisconnect')
+    }
+  }
+
+  private handleConnectError(normalized: ErrorLike): void {
+    this.publish({ type: 'connect_error', ts: Date.now(), error: normalized })
+    this.log('⚠️ connect_error', normalized.message)
+    for (const handler of [...this.lifecycle.connectError]) {
+      this.safely(() => handler(normalized), 'onConnectError')
+    }
+  }
+
+  private handleSharedConnect(socketId: string | undefined): void {
+    // The leader's socket connected (or a follower joined an already-connected
+    // one). Each tab keeps its own attempt counter so lifecycle info reads the
+    // same in every tab.
+    this.connectAttempt += 1
+    this.handleConnect({ socketId, attempt: this.connectAttempt })
+  }
+
+  private bindLifecycle(socket: Socket, sharedLeader = false): void {
     socket.on('connect', () => {
       this.connectAttempt += 1
       const info = { socketId: socket.id, attempt: this.connectAttempt }
-      this.publish({ type: 'connect', ts: Date.now(), ...info })
-      this.log('🟢 connected', info)
-      this.flushQueue()
-      for (const handler of [...this.lifecycle.connect]) {
-        this.safely(() => handler(info), 'onConnect')
-      }
+      if (sharedLeader) this.shared?.broadcastConnect(socket.id)
+      this.handleConnect(info)
     })
 
     socket.on('disconnect', (reason: string) => {
-      this.publish({ type: 'disconnect', ts: Date.now(), reason })
-      this.log('🔴 disconnected', reason)
-      for (const handler of [...this.lifecycle.disconnect]) {
-        this.safely(() => handler(reason), 'onDisconnect')
-      }
+      if (sharedLeader) this.shared?.broadcastDisconnect(reason)
+      this.handleDisconnect(reason)
     })
 
     socket.on('connect_error', (error: Error) => {
@@ -264,11 +345,8 @@ export class SocketClient<C extends SocketContracts> {
         message: error?.message ?? String(error),
         code: 'ERR_SOCKET_CONNECT',
       }
-      this.publish({ type: 'connect_error', ts: Date.now(), error: normalized })
-      this.log('⚠️ connect_error', normalized.message)
-      for (const handler of [...this.lifecycle.connectError]) {
-        this.safely(() => handler(normalized), 'onConnectError')
-      }
+      if (sharedLeader) this.shared?.broadcastConnectError(normalized)
+      this.handleConnectError(normalized)
     })
   }
 
@@ -645,9 +723,21 @@ export class SocketClient<C extends SocketContracts> {
       }
 
       let settled = false
+      let cancelWrite: (() => void) | undefined
+
+      const fail = (error: Error) => {
+        if (settled) return
+        settled = true
+        cancelWrite?.()
+        clearTimeout(timer)
+        options?.signal?.removeEventListener('abort', onAbort)
+        reject(error)
+      }
+
       const timer = setTimeout(() => {
         if (settled) return
         settled = true
+        cancelWrite?.()
         const error = new SocketAckTimeoutError(eventId, timeoutMs)
         this.publish({
           type: 'frame_error',
@@ -663,6 +753,7 @@ export class SocketClient<C extends SocketContracts> {
       const onAbort = () => {
         if (settled) return
         settled = true
+        cancelWrite?.()
         clearTimeout(timer)
         reject(abortError(eventId))
       }
@@ -670,13 +761,19 @@ export class SocketClient<C extends SocketContracts> {
 
       const send = () => {
         this.log('🔵 emit', eventId, prepared.payload)
-        this.write(event, prepared.payload, options, (raw: unknown) => {
-          if (settled) return
-          settled = true
-          clearTimeout(timer)
-          options?.signal?.removeEventListener('abort', onAbort)
-          settle(raw, false)
-        })
+        cancelWrite = this.write(
+          event,
+          prepared.payload,
+          options,
+          (raw: unknown) => {
+            if (settled) return
+            settled = true
+            clearTimeout(timer)
+            options?.signal?.removeEventListener('abort', onAbort)
+            settle(raw, false)
+          },
+          fail
+        )
       }
 
       if (prepared.override?.latencyMs) {
@@ -744,16 +841,28 @@ export class SocketClient<C extends SocketContracts> {
     }
   }
 
-  /** The one place that touches `socket.emit`. */
+  /**
+   * The one place that touches `socket.emit`. Returns a cleanup for a pending
+   * shared ack, so a caller that times out or aborts can drop its entry.
+   */
   private write(
     event: string,
     payload: unknown,
     options?: EmitOptions,
-    ack?: (raw: unknown) => void
-  ): void {
+    ack?: (raw: unknown) => void,
+    fail?: (error: Error) => void
+  ): () => void {
+    if (this.shared) {
+      return this.shared.write(event, payload, {
+        ...(options?.volatile ? { volatile: true } : {}),
+        ...(ack ? { ack } : {}),
+        ...(fail ? { fail } : {}),
+      })
+    }
     const target = options?.volatile ? this.socket?.volatile : this.socket
     if (ack) target?.emit(event, payload, ack)
     else target?.emit(event, payload)
+    return () => {}
   }
 
   /* ==========================================================================

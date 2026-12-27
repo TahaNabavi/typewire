@@ -194,6 +194,12 @@ function buildNextSteps(
     steps.push(`Drive the cache through queryClient in ${folderPath}/query.`)
   }
 
+  if (features.has('sync')) {
+    steps.push(
+      `Tab sync is attached to the cache in ${folderPath}/query — add write policies beside relations when needed.`
+    )
+  }
+
   if (features.has('devtools')) {
     steps.push(
       `Render <AppDevtools /> near your app root — outside production builds.`

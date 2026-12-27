@@ -51,6 +51,17 @@ export interface InspectorEvent {
    * because typesocket has exactly one wire and says so through `source`.
    */
   transport?: string
+  /**
+   * Which browser tab produced this event — the sync layer's axis. Only the
+   * opening event of a call needs to carry it; `selectEntries` hoists it onto
+   * the row exactly as it does `transport`.
+   *
+   * A separate axis on purpose: `source` is the client and `transport` is the
+   * wire, while `tab` says *which runtime's* copy of that client produced the
+   * call (which tab leads, which lock a write waited on, which value was
+   * adopted rather than fetched).
+   */
+  tab?: string
   /** Transport-specific extras (`fromMock`, `queued`, `direction`, `by`, …). */
   meta?: Record<string, unknown>
 }
@@ -94,6 +105,11 @@ export interface InspectorEntry {
    * the client never reported one.
    */
   transport?: string
+  /**
+   * Which tab produced the call, hoisted from the opening event. Absent when
+   * the client or sync layer never reported one.
+   */
+  tab?: string
   /**
    * The failure's normalized classification — typefetch's `ErrorKind`, hoisted
    * out of the error so a panel can show and filter on it without reaching into

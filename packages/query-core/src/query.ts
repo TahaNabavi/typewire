@@ -45,6 +45,7 @@ export class Query<TData = unknown, TError = Error> {
 
   private readonly endpoint: AnyQuerySource
   private readonly config: QueryConfig<TData, TError>
+  /** @internal exposed so the cache can swap the gate after construction. */
   private readonly notifier = new Notifier()
 
   private state: QueryState<TData, TError>
@@ -288,6 +289,14 @@ export class Query<TData = unknown, TError = Error> {
       isInvalidated: false,
     })
     return next
+  }
+
+  /**
+   * Swap the gate after construction. Cross-tab sync attaches its gate to a
+   * client that already exists, so a query built before that must see it too.
+   */
+  setGate(gate?: FetchGate): void {
+    this.config.gate = gate
   }
 
   /** Stop all timers and in-flight work. Called by the cache on removal. */

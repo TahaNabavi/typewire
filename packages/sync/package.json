@@ -1,0 +1,77 @@
+{
+  "name": "@tahanabavi/typewire-sync",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Cross-tab mirror, lock and leader primitives for TypeWire: coordinate browser tabs over replaceable channel and lock adapters, with a query-core binding.",
+  "author": {
+    "name": "Taha Nabavi",
+    "email": "sayyedtahanabavi@gmail.com",
+    "url": "https://www.tahanabavi.ir"
+  },
+  "license": "MIT",
+  "keywords": [
+    "typewire",
+    "sync",
+    "tabs",
+    "broadcastchannel",
+    "web-locks",
+    "leader-election",
+    "cross-tab",
+    "mirror",
+    "query",
+    "type-safe"
+  ],
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    },
+    "./query": {
+      "types": "./dist/query.d.ts",
+      "import": "./dist/query.mjs",
+      "require": "./dist/query.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage"
+  },
+  "peerDependencies": {
+    "@tahanabavi/typefetch-query-core": "^1.2.0"
+  },
+  "peerDependenciesMeta": {
+    "@tahanabavi/typefetch-query-core": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@tahanabavi/typefetch-query-core": "workspace:*",
+    "@types/node": "^24.3.0",
+    "ts-node": "^10.9.2",
+    "tsup": "^8.5.0",
+    "typescript": "^5.9.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TahaNabavi/typewire.git",
+    "directory": "packages/sync"
+  },
+  "bugs": {
+    "url": "https://github.com/TahaNabavi/typewire/issues"
+  },
+  "homepage": "https://typewire.tahanabavi.ir/docs/typewire-sync",
+  "publishConfig": {
+    "access": "public"
+  }
+}

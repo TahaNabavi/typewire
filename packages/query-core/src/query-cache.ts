@@ -19,7 +19,13 @@ import type {
 export class QueryCache {
   private readonly queries = new Map<QueryKey, Query<any, any>>()
   private readonly listeners = new Set<(event: QueryCacheEvent) => void>()
-  private readonly gate?: FetchGate
+  /**
+   * Sources seen while building queries, keyed by endpoint id. Lets
+   * `resolveSource` work for a mounted endpoint without forcing every caller to
+   * pass a full `sources` map just to enable the inbound mirror.
+   */
+  private readonly endpoints = new Map<string, AnyQuerySource>()
+  private gate?: FetchGate
 
   /**
    * @param gate Wraps every query's fetch. Passed straight to each `Query`;
@@ -27,6 +33,23 @@ export class QueryCache {
    */
   constructor(gate?: FetchGate) {
     this.gate = gate
+  }
+
+  /**
+   * Swap the gate for all existing and future queries. Returns the previous
+   * gate, so a feature that installed one (cross-tab sync, offline replay) can
+   * restore it when it detaches.
+   */
+  setGate(gate?: FetchGate): FetchGate | undefined {
+    const previous = this.gate
+    this.gate = gate
+    for (const query of this.queries.values()) query.setGate(gate)
+    return previous
+  }
+
+  /** The source last seen for this endpoint id, if this cache built one. */
+  getEndpoint(endpointId: string): AnyQuerySource | undefined {
+    return this.endpoints.get(endpointId)
   }
 
   /** Subscribe to every cache event. Returns an unsubscribe function. */
@@ -63,6 +86,7 @@ export class QueryCache {
     initialData?: TData
   ): Query<TData, TError> {
     const endpointId = resolveSourceId(endpoint)
+    this.endpoints.set(endpointId, endpoint)
     const key = buildQueryKey(endpointId, input)
     const existing = this.queries.get(key) as Query<TData, TError> | undefined
     if (existing) {

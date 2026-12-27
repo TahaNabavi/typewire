@@ -41,6 +41,9 @@ export function selectEntries(
     if (entry.transport === undefined && event.transport !== undefined) {
       entry.transport = event.transport
     }
+    if (entry.tab === undefined && event.tab !== undefined) {
+      entry.tab = event.tab
+    }
     apply(entry, event)
   }
 

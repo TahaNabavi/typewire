@@ -362,9 +362,36 @@ const client = new SocketClient(
 )
 ```
 
-Recognised suffixes: `URL`, `PATH`, `AUTO_CONNECT`, `RECONNECTION`,
-`RECONNECTION_ATTEMPTS`, `RECONNECTION_DELAY`, `ACK_TIMEOUT`, `AUTH_TOKEN`,
-`QUERY_PARAMS` (JSON), `TRANSPORTS` (comma-separated), `DEBUG`.
+Recognised suffixes: `URL`, `PATH`, `AUTO_CONNECT`, `LEADER_ONLY`, `LEADER_NAME`,
+`RECONNECTION`, `RECONNECTION_ATTEMPTS`, `RECONNECTION_DELAY`, `ACK_TIMEOUT`,
+`AUTH_TOKEN`, `QUERY_PARAMS` (JSON), `TRANSPORTS` (comma-separated), `DEBUG`.
+
+### One socket per browser
+
+_(v2.3.0)_ Set `leaderOnly: true` and the browser keeps **one** Socket.IO
+connection per URL, no matter how many tabs are open. One tab is elected leader
+by holding a Web Lock for its lifetime; it owns the real socket and fans inbound
+frames out to the other tabs over `BroadcastChannel`. Followers still run their
+own validation, permission checks, middleware, instrumentation and handlers, and
+their emits and acks are routed through the leader.
+
+```ts
+const client = createSocketClient(
+  { url: 'http://localhost:3001', leaderOnly: true, leaderName: 'chat' },
+  wsContracts
+)
+```
+
+- `leaderName` namespaces the lock and channel. It defaults to `url`, which is
+  right unless two clients on one page share a URL with different roles or auth.
+- Leadership moves automatically when the leader tab closes: Web Locks release
+  the lock, the next tab connects, and followers see `disconnect` then `connect`
+  with the new `socketId`.
+- `client.disconnect()` is shared: the leader closes the socket and broadcasts
+  `disconnect` so every tab's state agrees. `client.connect()` on a follower
+  asks the leader to reconnect.
+- In an environment without `window`, Web Locks or `BroadcastChannel` (SSR,
+  older browsers) it silently falls back to one socket per tab.
 
 ---
 
@@ -474,6 +501,7 @@ const wsContracts = defineSocketContracts({
 | ------------------------------------------------------ | --------------------------------------------------------------------------- |
 | [`examples/basic`](../../examples/basic)               | typesocket in four files — contract, server, client, run.                   |
 | [`examples/chat`](../../examples/chat)                 | Multi-room chat with presence, typing and a live frame inspector.           |
+| [`docs/releases/v2.3.0.md`](./docs/releases/v2.3.0.md) | One Socket.IO connection per browser with `leaderOnly`.                     |
 | [`docs/releases/v2.1.0.md`](./docs/releases/v2.1.0.md) | Contract-linked permissions on `client->server` events.                     |
 | [`docs/releases/v2.0.0.md`](./docs/releases/v2.0.0.md) | The full 2.0 release note, with rationale and the complete migration table. |
 

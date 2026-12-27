@@ -11,10 +11,11 @@
     { "package": "graphql", "entry": "dist/index.mjs", "maxGzip": 5400 },
     { "package": "grpc", "entry": "dist/index.mjs", "maxGzip": 4400 },
     { "package": "encryption", "entry": "dist/index.mjs", "maxGzip": 2300 },
-    { "package": "typesocket", "entry": "dist/index.mjs", "maxGzip": 9000 },
+    { "package": "typesocket", "entry": "dist/index.mjs", "maxGzip": 12300 },
     { "package": "query-core", "entry": "dist/index.mjs", "maxGzip": 9300 },
     { "package": "react", "entry": "dist/index.mjs", "maxGzip": 1000 },
     { "package": "devtools-core", "entry": "dist/index.mjs", "maxGzip": 4000 },
-    { "package": "permission", "entry": "dist/index.mjs", "maxGzip": 5900 }
+    { "package": "permission", "entry": "dist/index.mjs", "maxGzip": 5900 },
+    { "package": "sync", "entry": "dist/index.mjs", "maxGzip": 6300 }
   ]
 }
