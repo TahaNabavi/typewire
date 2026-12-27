@@ -1,0 +1,32 @@
+{
+  "name": "@typewire-examples/sync",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Cross-tab sync on one QueryClient — mirrored cache, single-flight reads, lock-protected writes and a leader tab, across real browser tabs.",
+  "type": "module",
+  "scripts": {
+    "build:deps": "pnpm --filter \"@typewire-examples/sync^...\" build",
+    "dev": "pnpm build:deps && vite",
+    "start": "pnpm build:deps && tsx headless/main.ts",
+    "test": "tsx headless/main.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tahanabavi/typefetch": "workspace:*",
+    "@tahanabavi/typefetch-query-core": "workspace:*",
+    "@tahanabavi/typefetch-react": "workspace:*",
+    "@tahanabavi/typewire-sync": "workspace:*",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zod": "^4.1.5"
+  },
+  "devDependencies": {
+    "@types/node": "^24.3.0",
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tsx": "^4.19.2",
+    "typescript": "^5.9.2",
+    "vite": "^6.0.0"
+  }
+}

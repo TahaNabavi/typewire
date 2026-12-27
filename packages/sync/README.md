@@ -333,6 +333,7 @@ gate is still the installed one, so layers detach in stack order.
 | ------------------------------------------------------------ | -------------------------------------------------------- |
 | [`docs/releases/v0.1.0.md`](./docs/releases/v0.1.0.md)       | First release: primitives, query binding and adapters    |
 | [`docs/SYNC.md`](../../docs/SYNC.md)                         | Design note, algorithms and the §13 test matrix          |
+| [`examples/sync`](../../examples/sync)                       | Runnable two-tab demo and self-asserting headless harness |
 
 ---
 

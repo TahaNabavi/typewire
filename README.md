@@ -171,6 +171,7 @@ packages, so they can't drift from the source.
 | [`transports`](./examples/transports) | One client, three wires — REST, GraphQL and gRPC on a single contract, against a real server that speaks all three. The GraphQL query is generated from the Zod schema, and all three failure shapes normalize to one `error.kind`. |
 | [`chat`](./examples/chat)             | A real app: multi-room chat with presence, typing, history, and a live frame inspector built purely on `instrument()`.                                                                                                              |
 | [`query`](./examples/query)           | The query layer end to end — `useQuery` / `useMutation` over HTTP **and** WebSocket, declared invalidation, and the devtools panel showing both transports in one timeline.                                                         |
+| [`sync`](./examples/sync)             | Cross-tab sync on one `QueryClient` — mirrored cache values, single-flight reads, an exclusive write lock and a leader tab, across real browser tabs with a headless harness that asserts each one.                           |
 
 ```bash
 pnpm --filter @typewire-examples/basic start
@@ -178,6 +179,8 @@ pnpm --filter @typewire-examples/transports start  # headless, asserts and exits
 pnpm --filter @typewire-examples/chat dev
 pnpm --filter @typewire-examples/query dev     # React app + devtools panel
 pnpm --filter @typewire-examples/query start   # headless, asserts and exits
+pnpm --filter @typewire-examples/sync dev      # React app — open two tabs
+pnpm --filter @typewire-examples/sync start    # headless, asserts and exits
 ```
 
 Each command builds the example's workspace dependencies first, so a fresh
