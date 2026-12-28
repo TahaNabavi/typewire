@@ -1,6 +1,6 @@
 {
   "name": "@tahanabavi/typefetch-graphql",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": false,
   "description": "GraphQL transport for TypeFetch contracts — one client, one middleware chain, and selection sets generated from your response schema via Standard JSON Schema.",
   "author": {
