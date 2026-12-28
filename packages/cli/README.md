@@ -74,6 +74,12 @@ decision. Options that cannot apply are not offered: the devtools panel does not
 appear in an Express project, and the NestJS adapter appears only in a NestJS
 one.
 
+When the query layer is selected, one follow-up question asks whether to mirror
+the cache across browser tabs. Answering yes adds `@tahanabavi/typewire-sync`
+and attaches `syncQueryClient(queryClient)` to the generated `query.ts`; the
+default is off. With `--features`, select it alongside the query layer:
+`--features query,sync`.
+
 It then writes a `typewire/` folder wired for what you picked — client,
 contracts, query cache, provider, devtools bridge, permissions — prints the
 install command for **your** package manager, and lists what to do next. Files
@@ -82,7 +88,7 @@ that already exist are skipped unless `--force`.
 | Flag                      | Meaning                                         |
 | ------------------------- | ----------------------------------------------- |
 | `--yes`                   | Take every detected default, ask nothing        |
-| `--features <a,b>`        | Skip the question — reproducible in CI          |
+| `--features <a,b>`        | Skip the questions — reproducible in CI (`sync` needs `query`) |
 | `--contracts-path <path>` | Use contracts you already have                  |
 | `--output <dir>`          | Scaffold somewhere other than the project root  |
 | `--dry-run`               | Print the plan, write nothing                   |

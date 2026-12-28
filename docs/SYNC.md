@@ -1,13 +1,14 @@
-# `typewire-sync` — the tab axis (design)
+# `typewire-sync` — the tab axis
 
 Every package in this repo assumes one runtime holds one client. Users do not.
 They open the dashboard in three tabs, edit the invoice in one, and the other two
 keep showing the old total until their own `staleTime` runs out — or, worse, both
 press **Send**, because neither knows the other is already sending.
 
-**Status: design, not implementation.** Nothing here ships yet. The API below is
-what an implementer should build; the open questions at the bottom are the parts
-still undecided. Roadmap row 10 in [`ROADMAP.md`](./ROADMAP.md).
+**Status: shipped.** `@tahanabavi/typewire-sync` 0.1.0 implements M2–M5 —
+see the [release notes](../packages/sync/docs/releases/v0.1.0.md) and
+[README](../packages/sync/README.md). Roadmap row 10 in
+[`ROADMAP.md`](./ROADMAP.md).
 
 ---
 
@@ -347,7 +348,7 @@ All additive. The package is not allowed to fork anyone's pipeline (design law 3
 | `query-core`    | a `gate` on `QueryClientOptions`                                                                                             | The one seam §8.3–8.4 need. Also what `typewire-offline` needs — one hook, three consumers                                                           |
 | `query-core`    | `sources` — an `endpointId` → endpoint resolver, defaulting to a map built from a client's `modules`                         | §8.2 must write a mirrored value through the typed API. [`OFFLINE.md`](./OFFLINE.md) needs the same lookup to hydrate                                |
 | `typesocket`    | `leaderOnly?: boolean` beside `autoConnect` in [`types.ts:336`](../packages/typesocket/src/types.ts#L336)                    | One socket per browser, inbound frames fanned out over the channel                                                                                   |
-| `devtools-core` | a `tab` axis on `InspectorEvent`                                                                                             | Who leads, which locks wait, which writes were adopted rather than fetched. A new axis exactly as `transport` was in 8a — not a widening of `source` |
+| `devtools-core` | `tab` and `tags` axes on `InspectorEvent`, connector `{ tab, tags }` options and `connectSync`                             | Who leads, which locks wait, which writes were adopted rather than fetched, plus action tags (`mirror`, `locked`, `from:tab_a`) on sync rows. A new axis exactly as `transport` was in 8a — not a widening of `source` |
 | `cli`           | one question in `typewire init` when a query client is scaffolded                                                            | Nothing here works if nobody knows it exists                                                                                                         |
 
 ```ts
@@ -372,7 +373,12 @@ for landing it separately and ahead of this package.
 > and `sources` on `QueryClientOptions`, `setQueryData(…, { updatedAt })`, and
 > `reason` on the `removed` event
 > ([release notes](../packages/query-core/docs/releases/v1.2.0.md)). The
-> `typesocket`, `devtools-core` and `cli` rows still ship with this package (M5).
+> `typesocket`, `devtools-core` and `cli` rows shipped alongside this package
+> (M5): `leaderOnly` in typesocket 2.3.0, the `tab`/`tags` axes and
+> `connectSync` in devtools-core 1.3.0, tab/tag rendering in devtools 1.2.0, and
+> the `init` question in CLI 0.2.0. Sync itself exposes `instrument({ on })`
+> emitting `message`, `leader` and `gate` events so the timeline needs no
+> sync-specific dependency.
 
 ---
 
@@ -500,10 +506,10 @@ written, and a changeset exists — `AGENTS.md`'s definition, unchanged.
 | #   | Milestone              | Contains                                                                                                                     |
 | --- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | M1  | query-core seams       | `reason`, `updatedAt`, `gate`, `sources` — additive, behaviour unchanged, released on their own. **Done** (query-core 1.2.0) |
-| M2  | Layer 0                | both adapters, all four implementations, the protocol, the memory harness                                                    |
-| M3  | `createTabSync`        | lock · channel · leader, tier 3 complete and independently useful                                                            |
-| M4  | `./query`              | mirror, single-flight, the policy map, the write policies                                                                    |
-| M5  | The rest of the family | `leaderOnly`, the devtools tab axis, the `init` question                                                                     |
+| M2  | Layer 0                | both adapters, all four implementations, the protocol, the memory harness. **Done** (sync 0.1.0)                            |
+| M3  | `createTabSync`        | lock · channel · leader, tier 3 complete and independently useful. **Done**                                                  |
+| M4  | `./query`              | mirror, single-flight, the policy map, the write policies. **Done**                                                          |
+| M5  | The rest of the family | `leaderOnly`, the devtools tab/tags axes + `connectSync`, the `init` question. **Done** (typesocket 2.3.0, devtools-core 1.3.0, devtools 1.2.0, cli 0.2.0) |
 
 M3 is a shippable package on its own. If M4 slips, nothing that shipped is a
 half-feature.

@@ -1,0 +1,51 @@
+{
+  "$schema": "../../../docs/docs.schema.json",
+  "documentsVersion": "0.1.0",
+  "summary": "Mirror, lock and leader primitives for browser tabs, with a query-core binding.",
+  "pages": [
+    {
+      "slug": "overview",
+      "title": "Overview",
+      "readme": true,
+      "intro": true,
+      "sections": ["Why three primitives"],
+      "omit": ["Table of contents"]
+    },
+    {
+      "slug": "quick-start",
+      "title": "Quick start",
+      "readme": true,
+      "sections": ["Install", "Quick start"]
+    },
+    {
+      "slug": "policies",
+      "title": "Policies",
+      "readme": true,
+      "sections": ["Policies"]
+    },
+    {
+      "slug": "primitives",
+      "title": "Primitives",
+      "readme": true,
+      "sections": ["Primitives", "Instrumentation"]
+    },
+    {
+      "slug": "adapters",
+      "title": "Adapters",
+      "readme": true,
+      "sections": ["Adapters"]
+    },
+    {
+      "slug": "failure-modes",
+      "title": "Failure modes",
+      "readme": true,
+      "sections": ["Failure modes"]
+    },
+    {
+      "slug": "api",
+      "title": "API reference",
+      "readme": true,
+      "sections": ["API reference", "Examples & release notes", "License"]
+    }
+  ]
+}

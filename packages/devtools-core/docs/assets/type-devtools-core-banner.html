@@ -320,6 +320,9 @@
       .wire.ws {
         background: #a78bfa;
       }
+      .wire.sync {
+        background: #fb923c;
+      }
       .row + .row {
         margin-top: 1px;
       }
@@ -353,6 +356,10 @@
       .src.ws {
         color: #c4b5fd;
         background: rgba(167, 139, 250, 0.16);
+      }
+      .src.sync {
+        color: #fdba74;
+        background: rgba(251, 146, 60, 0.16);
       }
       .ev {
         color: #c7d3e6;
@@ -458,8 +465,9 @@
         <div class="rule"></div>
         <div class="sub">One timeline, any transport.</div>
         <div class="tag">
-          A transport-agnostic core: REST, GraphQL, gRPC and WS in a single
-          stream, a query-cache mirror, and runtime overrides — with
+          A transport-agnostic core: REST, GraphQL, gRPC, WS and cross-tab sync
+          in one stream, tabs and action tags on rows, a query-cache mirror,
+          and runtime overrides — with
           <b style="color: #cbd5e1">zero dependencies</b>.
         </div>
 
@@ -500,9 +508,10 @@
               </svg>
             </div>
             <div>
-              <div class="ttl">Four wires, one stream</div>
+              <div class="ttl">Wires, tabs and tags</div>
               <div class="dsc">
-                <b>source</b> is the client · <b>transport</b> is the wire
+                <b>source</b> client · <b>transport</b> wire · <b>tab</b> +
+                <b>tags</b>
               </div>
             </div>
           </div>
@@ -559,19 +568,13 @@
             <span class="dot r"></span><span class="dot y"></span
             ><span class="dot g"></span>
             <span class="title">inspector · <b>timeline</b></span>
-            <span class="badge0">● live · 2 sources</span>
+            <span class="badge0">● live · 3 sources</span>
           </div>
           <div class="tl">
             <div class="row head">
               <span>SOURCE</span><span>TRANSPORT</span><span>LABEL</span
               ><span style="text-align: right">KIND</span
               ><span style="text-align: right">TIME</span>
-            </div>
-            <div class="row">
-              <span class="src http">http</span
-              ><span class="wire http">http</span
-              ><span class="ev"><span class="ns">user.</span>getUser</span
-              ><span class="st ok">success</span><span class="tm">42ms</span>
             </div>
             <div class="row hl">
               <span class="src http">http</span
@@ -591,6 +594,14 @@
                 ><span class="ar">▲</span>
                 <span class="ns">chat.</span>sendMessage</span
               ><span class="st ok">success</span><span class="tm">12ms</span>
+            </div>
+            <div class="row">
+              <span class="src sync">sync</span
+              ><span class="wire sync">sync</span
+              ><span class="ev"
+                ><span class="ns">cart.</span>checkout ·
+                <span class="ns">tab_a · locked</span></span
+              ><span class="st err">locked</span><span class="tm">2ms</span>
             </div>
           </div>
         </div>
@@ -618,12 +629,14 @@
             <span class="kw">new</span>
             <span class="nm">InspectorBridge</span>();<br />
             <span class="fn">connectTypeFetch</span>(client,
-            <span class="fn">bridge</span>);&nbsp;&nbsp;<span class="cm"
-              >// REST · GraphQL · gRPC</span
-            ><br />
+            <span class="fn">bridge</span>, { <span class="pr">tab</span> });<br />
             <span class="fn">connectTypeSocket</span>(socket,
             <span class="fn">bridge</span>);&nbsp;<span class="cm"
               >// WebSocket</span
+            ><br />
+            <span class="fn">connectSync</span>(sync,
+            <span class="fn">bridge</span>);&nbsp;<span class="cm"
+              >// tabs · tags</span
             ><br />
             <span class="fn">selectEntries</span>(events, progress);&nbsp;<span
               class="cm"

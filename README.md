@@ -50,12 +50,14 @@ the types can't drift from what's validated at runtime. Everything ships under t
 | [`@tahanabavi/type-devtools-core`](./packages/devtools-core) | 📦 `1.2.0` | **Transport-agnostic** inspector bridge + query-cache mirror — one timeline for REST, GraphQL, gRPC **and** WS, plus a `QueryClient` view, with runtime overrides.         |
 | [`@tahanabavi/type-devtools`](./packages/devtools)           | 📦 `1.1.0` | **React inspector panel** — timeline badged by wire, normalized failure kinds, live transfer bars, query cache, override editor, colored JSON tree. Renders any bridge.    |
 | [`@tahanabavi/type-permission`](./packages/permission)       | 📦 `0.1.0` | **Framework-less** capability permissions — one shared bit map, evaluated identically on client and server; layered resolution, codecs, lock file, optional contract link. |
+| [`@tahanabavi/typewire-sync`](./packages/sync)               | 🚧 `0.1.0` | **Cross-tab** mirror, lock and leader primitives — one browser, many tabs, over replaceable channel and lock adapters, with a `syncQueryClient` binding.                   |
 
-📦 = the version on npm today. Every package in the table is published; the
-workspace version and the registry version match for all twelve, which is what
-`pnpm verify` and the site's registry check assert rather than claim.
+📦 = the version on npm today; 🚧 = implemented here, awaiting its first publish.
+Every package in the table is published or queued for publication, and the
+workspace version never trails the registry version, which is what `pnpm verify`
+and the site's registry check assert rather than claim.
 
-> `typewire-sync`, `typefetch-sse`, `typewire-offline` and more are on the
+> `typefetch-sse`, `typewire-offline` and more are on the
 > [roadmap](#roadmap), each specified before it is built.
 
 ## Quick start
@@ -169,6 +171,7 @@ packages, so they can't drift from the source.
 | [`transports`](./examples/transports) | One client, three wires — REST, GraphQL and gRPC on a single contract, against a real server that speaks all three. The GraphQL query is generated from the Zod schema, and all three failure shapes normalize to one `error.kind`. |
 | [`chat`](./examples/chat)             | A real app: multi-room chat with presence, typing, history, and a live frame inspector built purely on `instrument()`.                                                                                                              |
 | [`query`](./examples/query)           | The query layer end to end — `useQuery` / `useMutation` over HTTP **and** WebSocket, declared invalidation, and the devtools panel showing both transports in one timeline.                                                         |
+| [`sync`](./examples/sync)             | Cross-tab sync on one `QueryClient` — mirrored cache values, single-flight reads, an exclusive write lock and a leader tab, across real browser tabs with a headless harness that asserts each one.                           |
 
 ```bash
 pnpm --filter @typewire-examples/basic start
@@ -176,6 +179,8 @@ pnpm --filter @typewire-examples/transports start  # headless, asserts and exits
 pnpm --filter @typewire-examples/chat dev
 pnpm --filter @typewire-examples/query dev     # React app + devtools panel
 pnpm --filter @typewire-examples/query start   # headless, asserts and exits
+pnpm --filter @typewire-examples/sync dev      # React app — open two tabs
+pnpm --filter @typewire-examples/sync start    # headless, asserts and exits
 ```
 
 Each command builds the example's workspace dependencies first, so a fresh
@@ -276,7 +281,7 @@ Every PR that changes a package's source must include a changeset.
 - [x] **`typewire-cli`** — `typewire.config.ts`, the project-detecting `init` wizard, multi-API `projects`
 - [x] **`typewire-nestjs` beyond HTTP** — gRPC (Connect JSON), GraphQL, and `typesocket` WS gateways, all from the same contract file
 - [x] **query-core seams** — `gate` · `sources` · `updatedAt` · `reason`: four additive hooks, no behaviour change, that unblock the two packages below. [`docs/SYNC.md`](./docs/SYNC.md) §9
-- [ ] **`typewire-sync`** — cross-tab coordination: mirrored cache writes, cross-tab single-flight, and one leader tab owning the socket. Design in [`docs/SYNC.md`](./docs/SYNC.md)
+- [x] **`typewire-sync`** — cross-tab coordination: mirrored cache writes, cross-tab single-flight, and one leader tab owning the socket. [`docs/SYNC.md`](./docs/SYNC.md) · [release notes](./packages/sync/docs/releases/v0.1.0.md)
 - [ ] **Standard Schema** — accept any Standard Schema validator (Zod 4, Valibot, ArkType, Effect) wherever a contract takes a schema, with zod still the default. Design in [`docs/SCHEMA.md`](./docs/SCHEMA.md)
 - [ ] **`typefetch-sse`** — typed Server-Sent Events and HTTP streaming: a schema per event name, `AsyncIterable` responses, resume by `Last-Event-ID`. Design in [`docs/SSE.md`](./docs/SSE.md)
 - [ ] **`typewire-offline`** — a persisted cache and a durable mutation outbox that survives a reload and replays in order on reconnect. Design in [`docs/OFFLINE.md`](./docs/OFFLINE.md)

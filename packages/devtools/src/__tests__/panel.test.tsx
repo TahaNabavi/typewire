@@ -162,6 +162,91 @@ describe('TypeDevtools', () => {
     expect(screen.queryByTestId('typewire-filter-grpc')).not.toBeInTheDocument()
   })
 
+  it('shows tab badges and tags, and filters by tab', () => {
+    const bridge = new InspectorBridge()
+    bridge.record(
+      event({
+        kind: 'start',
+        id: 'r1',
+        label: 'user.getUser',
+        tab: 'tab_a',
+        tags: ['outbound', 'mirror'],
+      })
+    )
+    bridge.record(
+      event({
+        kind: 'adopted',
+        source: 'sync',
+        id: 'sync-1',
+        label: 'user.listUsers',
+        tab: 'tab_b',
+        payload: { rows: [] },
+      })
+    )
+    render(<TypeDevtools bridge={bridge} defaultOpen />)
+
+    const rows = screen.getByTestId('typewire-rows')
+    expect(screen.getAllByTestId('typewire-row-tab').map((n) => n.textContent)).toEqual([
+      'tab_b',
+      'tab_a',
+    ])
+    expect(screen.getAllByTestId('typewire-tag').map((n) => n.textContent)).toEqual([
+      'outbound',
+      'mirror',
+    ])
+
+    fireEvent.click(screen.getByTestId('typewire-tabfilter-tab_a'))
+    expect(screen.getByTestId('typewire-rows')).toHaveTextContent('user.getUser')
+    expect(screen.getByTestId('typewire-rows')).not.toHaveTextContent(
+      'user.listUsers'
+    )
+
+    fireEvent.click(screen.getByTestId('typewire-tabfilter-all'))
+    expect(screen.getByTestId('typewire-rows')).toHaveTextContent(
+      'user.listUsers'
+    )
+  })
+
+  it('renders the tab and tags in the selected detail and searches them', () => {
+    const bridge = new InspectorBridge()
+    bridge.record(
+      event({
+        kind: 'start',
+        id: 'r1',
+        label: 'user.getUser',
+        tab: 'tab_a',
+        tags: ['mirror', 'from:tab_b'],
+      })
+    )
+    render(<TypeDevtools bridge={bridge} defaultOpen />)
+
+    fireEvent.click(screen.getByText('user.getUser'))
+    const detail = screen.getByTestId('typewire-detail')
+    expect(detail).toHaveTextContent('tab_a')
+    expect(detail).toHaveTextContent('from:tab_b')
+
+    fireEvent.change(screen.getByTestId('typewire-search'), {
+      target: { value: 'from:tab_b' },
+    })
+    expect(screen.getByTestId('typewire-rows')).toHaveTextContent('user.getUser')
+
+    fireEvent.change(screen.getByTestId('typewire-search'), {
+      target: { value: 'tab_a' },
+    })
+    expect(screen.getByTestId('typewire-rows')).toHaveTextContent('user.getUser')
+  })
+
+  it('hides the tab filter when traffic came from one tab', () => {
+    const bridge = new InspectorBridge()
+    bridge.record(event({ kind: 'start', tab: 'tab_a' }))
+    render(<TypeDevtools bridge={bridge} defaultOpen />)
+
+    expect(
+      screen.queryByTestId('typewire-tabfilter-tab_a')
+    ).not.toBeInTheDocument()
+    expect(screen.getByTestId('typewire-rows')).toHaveTextContent('tab_a')
+  })
+
   it('filters by status', () => {
     const bridge = new InspectorBridge()
     bridge.record(event({ kind: 'start' })) // user.getUser — pending

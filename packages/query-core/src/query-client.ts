@@ -64,8 +64,8 @@ export class QueryClient {
     any
   >
   private readonly relations: RelationsConfig
-  private readonly gate?: FetchGate
-  private readonly sources?: SourceResolver
+  private gate?: FetchGate
+  private sources?: SourceResolver
 
   constructor(options: QueryClientOptions = {}) {
     this.cache = new QueryCache(options.gate)
@@ -215,23 +215,57 @@ export class QueryClient {
             data: ctx.data,
             error: ctx.error,
           }),
-        gate: this.gate,
+        getGate: () => this.gate,
       }
     )
   }
 
   /**
+   * Install or replace the fetch gate. Returns the previous gate, so a feature
+   * that attaches one (cross-tab sync, offline replay) can restore it when it
+   * detaches without clobbering an earlier layer.
+   */
+  setGate(gate?: FetchGate): FetchGate | undefined {
+    const previous = this.gate
+    this.gate = gate
+    this.cache.setGate(gate)
+    return previous
+  }
+
+  /** The gate currently installed, if any. */
+  getGate(): FetchGate | undefined {
+    return this.gate
+  }
+
+  /**
+   * Install or replace the endpoint resolver. Returns the previous resolver,
+   * matching {@link setGate}.
+   */
+  setSources(sources?: SourceResolver): SourceResolver | undefined {
+    const previous = this.sources
+    this.sources = sources
+    return previous
+  }
+
+  /** The resolver currently installed, if any. */
+  getSources(): SourceResolver | undefined {
+    return this.sources
+  }
+
+  /**
    * Resolve an `endpointId` back to the source that carries it, using the
-   * `sources` option. Returns `undefined` when nothing is configured or the id
-   * is unknown. Cross-tab sync calls this to write a mirrored value through the
-   * typed `setQueryData`.
+   * `sources` option. Falls back to the sources this cache has seen while
+   * building queries, so a mounted endpoint resolves even without an explicit
+   * map. Returns `undefined` when the id is unknown. Cross-tab sync calls this
+   * to write a mirrored value through the typed `setQueryData`.
    */
   resolveSource(endpointId: string): AnyQuerySource | undefined {
     const sources = this.sources
-    if (!sources) return undefined
-    return typeof sources === 'function'
-      ? sources(endpointId)
-      : sources[endpointId]
+    const resolved =
+      typeof sources === 'function'
+        ? sources(endpointId)
+        : sources?.[endpointId]
+    return resolved ?? this.cache.getEndpoint(endpointId)
   }
 
   /** Resolve the declared relations for a mutation and invalidate them. */

@@ -22,12 +22,16 @@ export type { TypeFetchLike } from './connect-typefetch'
 export { connectTypeSocket } from './connect-typesocket'
 export type { TypeSocketLike } from './connect-typesocket'
 
+export { connectSync } from './connect-sync'
+export type { SyncConnectorEvent } from './connect-sync'
+
 export { QueryInspector } from './query-inspector'
 export type { QueryInspectorOptions } from './query-inspector'
 
 export { connectQueryClient } from './connect-query'
 
 export type {
+  ConnectorOptions,
   InspectorEntry,
   InspectorEvent,
   InspectorOverride,
@@ -35,6 +39,9 @@ export type {
   InspectorSource,
   Instrumentable,
   MutationSnapshot,
+  SyncEventLike,
+  SyncLike,
+  SyncMessageLike,
   MutationStatusLike,
   Observable,
   QueryCacheEntryLike,

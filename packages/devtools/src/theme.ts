@@ -39,6 +39,7 @@ export interface Palette {
   graphql: string
   grpc: string
   query: string
+  sync: string
   // json syntax
   jsonKey: string
   jsonString: string
@@ -74,6 +75,7 @@ const DARK: Palette = {
   graphql: '#e535ab',
   grpc: '#06b6d4',
   query: '#10b981',
+  sync: '#f97316',
   jsonKey: '#7dd3fc',
   jsonString: '#86efac',
   jsonNumber: '#fca5a5',
@@ -107,6 +109,7 @@ const LIGHT: Palette = {
   graphql: '#be185d',
   grpc: '#0e7490',
   query: '#047857',
+  sync: '#c2410c',
   jsonKey: '#0369a1',
   jsonString: '#15803d',
   jsonNumber: '#b91c1c',

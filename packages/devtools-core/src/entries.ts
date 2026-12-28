@@ -41,6 +41,19 @@ export function selectEntries(
     if (entry.transport === undefined && event.transport !== undefined) {
       entry.transport = event.transport
     }
+    if (entry.tab === undefined && event.tab !== undefined) {
+      entry.tab = event.tab
+    }
+    if (event.tags?.length) {
+      const existing = entry.tags ? [...entry.tags] : []
+      const seen = new Set(existing)
+      for (const tag of event.tags) {
+        if (seen.has(tag)) continue
+        seen.add(tag)
+        existing.push(tag)
+      }
+      entry.tags = existing
+    }
     apply(entry, event)
   }
 
@@ -98,6 +111,36 @@ function apply(entry: InspectorEntry, event: InspectorEvent): void {
       return
     case 'dropped':
       entry.status = 'dropped'
+      return
+
+    // sync layer: adopted values are a success with an output; locked and
+    // unavailable writes are failures with a typed kind; the remaining
+    // mirror/hint/lock/leader actions are informational and keep their payload.
+    case 'adopted':
+      entry.status = 'success'
+      entry.output = event.payload
+      return
+    case 'locked':
+    case 'unavailable':
+      entry.status = 'error'
+      entry.error = event.payload
+      entry.errorKind =
+        typeof event.meta?.kind === 'string' ? event.meta.kind : event.kind
+      return
+    case 'mirror':
+    case 'hint':
+    case 'invalidate':
+    case 'remove':
+    case 'lock':
+    case 'result':
+    case 'leader':
+    case 'topic':
+    case 'ran':
+    case 'hinted':
+    case 'invalidated':
+    case 'removed':
+    case 'timeout':
+      entry.output = event.payload
       return
 
     default:

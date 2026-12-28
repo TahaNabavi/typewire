@@ -14,6 +14,38 @@ function event(overrides: Partial<InspectorEvent>): InspectorEvent {
 }
 
 describe('selectEntries', () => {
+  it('hoists the first tab named by an event onto the row', () => {
+    const entries = selectEntries([
+      event({ kind: 'start', tab: 'tab_1' }),
+      event({ kind: 'success', tab: 'tab_2', durationMs: 4 }),
+    ])
+
+    expect(entries).toHaveLength(1)
+    expect(entries[0]?.tab).toBe('tab_1')
+  })
+
+  it('leaves tab absent when no event reported one', () => {
+    const entries = selectEntries([event({ kind: 'start' })])
+    expect(entries[0]?.tab).toBeUndefined()
+  })
+
+  it('aggregates tags across the row, deduped in first-seen order', () => {
+    const entries = selectEntries([
+      event({ kind: 'start', tags: ['outbound', 'mirror'] }),
+      event({
+        kind: 'success',
+        tags: ['mirror', 'lock', 'from:tab_b'],
+      }),
+    ])
+
+    expect(entries[0]?.tags).toEqual([
+      'outbound',
+      'mirror',
+      'lock',
+      'from:tab_b',
+    ])
+  })
+
   it('returns nothing for an empty log', () => {
     expect(selectEntries([])).toEqual([])
   })

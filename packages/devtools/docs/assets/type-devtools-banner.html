@@ -425,6 +425,9 @@
       .wire.ws {
         background: #a78bfa;
       }
+      .wire.sync {
+        background: #fb923c;
+      }
       .row .lbl {
         flex: 1;
         font-family: var(--mono);
@@ -538,9 +541,9 @@
         <div class="rule"></div>
         <div class="sub">Renders any bridge.</div>
         <div class="tag">
-          The React inspector panel — one timeline for every transport, a live
-          query cache, an override editor, and a colored JSON tree. Drop in
-          <code>&lt;TypeDevtools /&gt;</code>.
+          The React inspector panel — one timeline for every transport, tab
+          badges and sync action tags, a live query cache, an override editor,
+          and a colored JSON tree. Drop in <code>&lt;TypeDevtools /&gt;</code>.
         </div>
 
         <div class="feats">
@@ -561,7 +564,8 @@
             <div>
               <div class="ttl">One timeline, every wire</div>
               <div class="dsc">
-                <b>REST · GraphQL · gRPC · WS</b> rows, badged by transport
+                <b>REST · GraphQL · gRPC · WS · sync</b> rows, badged and
+                tagged
               </div>
             </div>
           </div>
@@ -649,7 +653,7 @@
             <span class="dot r"></span><span class="dot y"></span
             ><span class="dot g"></span>
             <span class="title">type-devtools · <b>panel</b></span>
-            <span class="badge0">● attached</span>
+            <span class="badge0">● attached · 2 tabs</span>
           </div>
           <div class="tabs">
             <span class="tab on">Timeline</span>
@@ -663,6 +667,7 @@
               <span class="tgl"><span class="sw"></span>graphql</span>
               <span class="tgl"><span class="sw"></span>grpc</span>
               <span class="tgl"><span class="sw"></span>ws</span>
+              <span class="tgl"><span class="sw"></span>sync</span>
             </div>
           </div>
           <div class="rows">
@@ -691,10 +696,18 @@
               <span class="st pd">pending</span><span class="ms"></span>
             </div>
             <div class="prog"><i></i></div>
-            <div class="row" style="border-bottom: none">
+            <div class="row">
               <span class="wire ws">ws</span>
               <span class="lbl"><span class="ns">chat.</span>sendMessage</span>
               <span class="st ok">success</span><span class="ms">12ms</span>
+            </div>
+            <div class="row" style="border-bottom: none">
+              <span class="wire sync">sync</span>
+              <span class="lbl"><span class="ns">report.</span>generate</span>
+              <span class="kind" style="color: var(--amber)"
+                >tab_a · adopted</span
+              >
+              <span class="st ok">success</span><span class="ms">0ms</span>
             </div>
           </div>
         </div>
@@ -750,15 +763,13 @@
           </div>
           <div class="code">
             { <span class="pr">label</span>:
-            <span class="st">"user.syncUser"</span>,
-            <span class="pr">source</span>: <span class="st">"http"</span>,
-            <span class="cm">// the client</span><br />
-            &nbsp;&nbsp;<span class="pr">transport</span>:
-            <span class="st">"grpc"</span>, <span class="cm">// the wire</span
-            ><br />
-            &nbsp;&nbsp;<span class="pr">errorKind</span>:
-            <span class="st">"not_found"</span> }
-            <span class="cm">// gRPC code 5</span>
+            <span class="st">"report.generate"</span>,
+            <span class="pr">source</span>:
+            <span class="st">"sync"</span>,<br />
+            &nbsp;&nbsp;<span class="pr">tab</span>:
+            <span class="st">"tab_a"</span>,
+            <span class="pr">tags</span>: [<span class="st">"adopted"</span>,
+            <span class="st">"from:tab_b"</span>] }
           </div>
         </div>
       </div>

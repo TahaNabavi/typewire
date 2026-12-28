@@ -1,5 +1,7 @@
 import type { InspectorBridge } from './bridge'
+import { connectorFields } from './connector-fields'
 import type {
+  ConnectorOptions,
   Instrumentable,
   TypeSocketEvent,
   TypeSocketOverride,
@@ -16,8 +18,10 @@ export type TypeSocketLike = Instrumentable<TypeSocketEvent, TypeSocketOverride>
  */
 export function connectTypeSocket(
   socket: TypeSocketLike,
-  bridge: InspectorBridge
+  bridge: InspectorBridge,
+  options: ConnectorOptions = {}
 ): () => void {
+  const fields = connectorFields(options)
   return socket.instrument({
     on: (event) => {
       switch (event.type) {
@@ -29,6 +33,7 @@ export function connectTypeSocket(
             label: event.eventId,
             ts: event.ts,
             payload: event.payload,
+            ...fields,
             meta: {
               event: event.event,
               queued: event.queued,
@@ -44,6 +49,7 @@ export function connectTypeSocket(
             label: event.eventId,
             ts: Date.now(),
             payload: event.data,
+            ...fields,
             durationMs: event.durationMs,
             meta: { fromMock: event.fromMock },
           })
@@ -56,6 +62,7 @@ export function connectTypeSocket(
             label: event.eventId,
             ts: event.ts,
             payload: event.payload,
+            ...fields,
             meta: { event: event.event, injected: event.injected },
           })
           return
@@ -67,6 +74,7 @@ export function connectTypeSocket(
             label: event.eventId,
             ts: event.ts,
             payload: undefined,
+            ...fields,
             meta: { direction: event.direction, by: event.by },
           })
           return
@@ -78,6 +86,7 @@ export function connectTypeSocket(
             label: event.eventId,
             ts: event.ts,
             payload: event.error,
+            ...fields,
             meta: { direction: event.direction },
           })
           return
@@ -91,6 +100,7 @@ export function connectTypeSocket(
             id: `lifecycle-${event.type}-${event.ts}`,
             label: 'socket',
             ts: event.ts,
+            ...fields,
             payload:
               event.type === 'connect_error'
                 ? event.error

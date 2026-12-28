@@ -25,14 +25,16 @@ transport:
 ```ts
 import {
   InspectorBridge,
+  connectSync,
   connectTypeFetch,
   connectTypeSocket,
   selectEntries,
 } from '@tahanabavi/type-devtools-core'
 
 const bridge = new InspectorBridge() // { limit } — default 500 events
-connectTypeFetch(apiClient, bridge) // typefetch: REST, GraphQL, gRPC
-connectTypeSocket(socketClient, bridge) // typesocket: WebSocket
+connectTypeFetch(apiClient, bridge, { tab: sync.tabs.tabId }) // typefetch: REST, GraphQL, gRPC
+connectTypeSocket(socketClient, bridge, { tab: sync.tabs.tabId }) // typesocket: WebSocket
+connectSync(sync, bridge) // typewire-sync: mirror / hint / lock / leader
 
 // A start+success (or outbound+ack) pair collapses into one entry per call.
 // Pass the progress store too, to join live transfers onto the rows.
@@ -54,6 +56,33 @@ being the same thing:
 | ----------- | -------------------------------------------------------------------------------------- | ----------------------------------- |
 | `source`    | which **client** produced it — `http` (typefetch) or `ws` (typesocket)                 | always present                      |
 | `transport` | which **wire** carried it — `http`, `graphql`, `grpc`, or a third-party adapter's name | present when the client reports one |
+| `tab`       | which **browser tab** produced it — the sync layer's runtime axis                      | present when the event reports one  |
+| `tags`      | free-form chips for a row — sync actions, direction, policy outcome, custom labels      | present when a connector/event adds some |
+
+Connector options `{ tab, tags }` stamp every event a connector records, so the
+tab id stays a minute-by-minute fact rather than something each contract has to
+know about. `selectEntries` hoists `tab` from the first event that names it and
+aggregates `tags` across the row, deduped in first-seen order.
+
+### Sync on the same timeline
+
+`connectSync(sync, bridge)` attaches to the `instrument` seam `createTabSync`
+and `syncQueryClient` expose. It records sync activity as `source: "sync"` rows
+carrying the emitting tab and action tags:
+
+```ts
+connectSync(sync, bridge)
+
+// mirror (outbound/inbound, data/hint), lock claims/results, leader elections
+// and gate outcomes appear beside HTTP rows:
+//   source "sync" · tab "tab_b" · tags ["mutation", "exclusive", "locked", "holder:tab_a"]
+//   source "sync" · tab "tab_b" · tags ["query", "single-flight", "adopted", "from:tab_a"]
+```
+
+Adopted values become `success` rows, locked/unavailable writes become `error`
+rows with `errorKind` set to the outcome (`locked` / `unavailable`), and the
+remaining sync activity stays informational. `connectSync` types its input
+structurally (`SyncLike`), so devtools-core still has no dependencies.
 
 The distinction is load-bearing rather than pedantic. `source` is the key space
 for overrides and correlation ids, so it must stay stable per client — an
@@ -126,9 +155,10 @@ dependency on the query engine.
 ## Exports
 
 `InspectorBridge` · `selectEntries` · `connectTypeFetch` · `connectTypeSocket` ·
-`QueryInspector` · `connectQueryClient`, plus the `InspectorEvent` /
-`InspectorEntry` / `InspectorOverride` / `InspectorProgress` / `QuerySnapshot` /
-`QueryInspectorSnapshot` types.
+`connectSync` · `QueryInspector` · `connectQueryClient`, plus the
+`InspectorEvent` / `InspectorEntry` / `InspectorOverride` / `InspectorProgress` /
+`ConnectorOptions` / `SyncEventLike` / `SyncLike` / `SyncMessageLike` /
+`QuerySnapshot` / `QueryInspectorSnapshot` types.
 
 ## License
 

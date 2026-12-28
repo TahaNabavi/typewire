@@ -349,8 +349,15 @@ function envBaseUrlFn(context: TemplateContext): string {
 
 /* ── query layer ───────────────────────────────────────────────────────────── */
 
-export function queryTemplate(_context: TemplateContext): string {
-  return `import { QueryClient } from "${PACKAGES.queryCore}";
+export function queryTemplate(context: TemplateContext): string {
+  const withSync = has(context, 'sync')
+  const name = JSON.stringify(context.project.name ?? 'typewire-app')
+
+  return `import { QueryClient } from "${PACKAGES.queryCore}";${
+    withSync
+      ? `\nimport { syncQueryClient } from "${PACKAGES.sync}/query";`
+      : ''
+  }
 
 /**
  * Invalidation is declared once, here.
@@ -364,7 +371,23 @@ export const queryClient = new QueryClient({
     "user.updateUser": ["user.getUser"],
   },
 });
+${
+  withSync
+    ? `
+/**
+ * Mirror the cache across browser tabs and coordinate writes.
+ *
+ * Reads mirror by default and \`auth.*\` falls back to a hint. Add write
+ * policies beside \`relations\` when an endpoint needs one:
+ *
+ *   policy: { "cart.checkout": "exclusive", "report.export": "single-flight" },
+ */
+export const tabSync = syncQueryClient(queryClient, {
+  name: ${name},
+});
 `
+    : ''
+}`
 }
 
 /* ── socket ────────────────────────────────────────────────────────────────── */
@@ -458,7 +481,7 @@ export function indexTemplate(context: TemplateContext): string {
   }
 
   if (has(context, 'query'))
-    lines.push(`export { queryClient } from "./query";`)
+    lines.push(`export { queryClient${has(context, 'sync') ? ', tabSync' : ''} } from "./query";`)
   if (has(context, 'query') && context.project.react) {
     lines.push(`export { TypeWireProvider } from "./provider";`)
   }

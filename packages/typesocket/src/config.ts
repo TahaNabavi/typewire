@@ -30,9 +30,10 @@ function safeProcessEnv(): EnvLike {
  * default `"SOCKET_"` on a server. Only variables that are actually present
  * produce keys, so the result layers cleanly over explicit config.
  *
- * Recognised suffixes: `URL`, `PATH`, `AUTO_CONNECT`, `RECONNECTION`,
- * `RECONNECTION_ATTEMPTS`, `RECONNECTION_DELAY`, `ACK_TIMEOUT`, `AUTH_TOKEN`,
- * `QUERY_PARAMS` (JSON), `TRANSPORTS` (comma-separated), `DEBUG`.
+ * Recognised suffixes: `URL`, `PATH`, `AUTO_CONNECT`, `LEADER_ONLY`,
+ * `LEADER_NAME`, `RECONNECTION`, `RECONNECTION_ATTEMPTS`, `RECONNECTION_DELAY`,
+ * `ACK_TIMEOUT`, `AUTH_TOKEN`, `QUERY_PARAMS` (JSON), `TRANSPORTS`
+ * (comma-separated), `DEBUG`.
  */
 export function socketConfigFromEnv(
   prefix = 'SOCKET_',
@@ -49,6 +50,12 @@ export function socketConfigFromEnv(
 
   const autoConnect = read('AUTO_CONNECT')
   if (autoConnect !== undefined) config.autoConnect = autoConnect !== 'false'
+
+  const leaderOnly = read('LEADER_ONLY')
+  if (leaderOnly !== undefined) config.leaderOnly = leaderOnly !== 'false'
+
+  const leaderName = read('LEADER_NAME')
+  if (leaderName) config.leaderName = leaderName
 
   const reconnection = read('RECONNECTION')
   if (reconnection !== undefined) config.reconnection = reconnection !== 'false'

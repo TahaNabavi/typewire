@@ -41,6 +41,11 @@ export interface MutationHooks {
    * the mutation directly — the default and a zero-behaviour change.
    */
   gate?: FetchGate
+  /**
+   * Reads the gate on each call, so a gate installed after an observer was
+   * constructed (cross-tab sync attaches to a live client) still wraps writes.
+   */
+  getGate?: () => FetchGate | undefined
 }
 
 /**
@@ -127,8 +132,9 @@ export class MutationObserver<
       // and offline's replay queue see writes and reads through one seam. The
       // gate wraps the retry loop for the same reason `Query.fetch` does.
       const runAttempts = () => this.run(input, callId)
-      const data = (await (this.hooks.gate
-        ? this.hooks.gate(
+      const gate = this.hooks.getGate ? this.hooks.getGate() : this.hooks.gate
+      const data = (await (gate
+        ? gate(
             {
               key: buildQueryKey(this.endpointId, input),
               endpointId: this.endpointId,

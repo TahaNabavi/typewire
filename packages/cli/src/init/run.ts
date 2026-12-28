@@ -77,6 +77,18 @@ export async function runInit(
             featureChoices(project)
           )
         )
+
+    // Sync is not a separate row in the feature list: it only means something
+    // beside a query client, so it is one follow-up question after one is
+    // chosen, defaulting off.
+    if (!options.features && features.has('query')) {
+      const wantSync = await prompter.confirm(
+        'Mirror the query cache across browser tabs?',
+        false
+      )
+      if (wantSync) features.add('sync')
+    }
+
     features.add('typefetch')
 
     const plan = buildPlan({
@@ -135,6 +147,9 @@ function parseFeatures(values: string[], project: ProjectInfo): Set<FeatureId> {
       feature.id,
     ])
   )
+  // Sync is asked separately when a query client is scaffolded, but the
+  // reproducible flag still needs a way to select it.
+  known.set('sync', 'sync')
   const chosen = new Set<FeatureId>()
 
   for (const value of values) {
@@ -146,6 +161,12 @@ function parseFeatures(values: string[], project: ProjectInfo): Set<FeatureId> {
       )
     }
     chosen.add(id)
+  }
+
+  if (chosen.has('sync') && !chosen.has('query')) {
+    throw new UsageError(
+      'The "sync" feature needs the query layer. Add "query" as well, e.g. --features query,sync.'
+    )
   }
 
   return chosen

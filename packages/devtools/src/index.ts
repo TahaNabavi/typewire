@@ -46,12 +46,14 @@ export {
   InspectorBridge,
   QueryInspector,
   connectQueryClient,
+  connectSync,
   connectTypeFetch,
   connectTypeSocket,
   selectEntries,
 } from '@tahanabavi/type-devtools-core'
 
 export type {
+  ConnectorOptions,
   InspectorEntry,
   InspectorEvent,
   InspectorOverride,
@@ -59,6 +61,9 @@ export type {
   InspectorSource,
   MutationSnapshot,
   QueryClientLike,
+  SyncEventLike,
+  SyncLike,
+  SyncMessageLike,
   QueryInspectorSnapshot,
   QuerySnapshot,
   QueryStateLike,
