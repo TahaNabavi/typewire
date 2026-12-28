@@ -23,6 +23,11 @@ version:
   `{ kind: "aborted", locked: true, holder }`.
 - **Generate weekly report** in both tabs at once: one tab runs the export and
   the other adopts its result, so `report.generate` is single-flight.
+- **DevTools** (the ⚡ toggle, lower right) shows the same traffic with a tab
+  badge on every row: HTTP calls carry this tab's id, and `source: "sync"` rows
+  surface mirror/hint messages, lock claims, leader elections and gate outcomes
+  with tags such as `mirror`, `locked`, `holder:tab_a` or `from:tab_a`. With two
+  tabs open, the tab filter narrows the timeline to one runtime.
 
 ## How it is wired
 
@@ -44,6 +49,11 @@ const sync = syncQueryClient(client, {
     'report.generate': 'single-flight',
   },
 })
+
+// DevTools: one bridge, tab-stamped HTTP rows and sync activity with tags.
+const bridge = new InspectorBridge()
+connectTypeFetch(http, bridge, { tab: sync.tabs.tabId })
+connectSync(sync, bridge)
 ```
 
 The endpoints are ordinary contracts; the React components use ordinary
@@ -76,7 +86,9 @@ the same wiring the assertions cover.
 4. the losing `cart.checkout` fails with `kind: "aborted"` and the holder's tab
    id, and only one checkout runs;
 5. user topics cross the channel;
-6. leadership is unique and moves to the follower when the leader closes.
+6. leadership is unique and moves to the follower when the leader closes;
+7. DevTools rows carry the tab id and sync action tags (including the locked
+   checkout as a typed error row and the adopted report with its origin tab).
 
 A package change that breaks any of those turns the build red instead of
 leaving the example to rot.

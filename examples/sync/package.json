@@ -12,6 +12,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@tahanabavi/type-devtools": "workspace:*",
+    "@tahanabavi/type-devtools-core": "workspace:*",
     "@tahanabavi/typefetch": "workspace:*",
     "@tahanabavi/typefetch-query-core": "workspace:*",
     "@tahanabavi/typefetch-react": "workspace:*",

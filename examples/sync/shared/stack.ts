@@ -1,3 +1,9 @@
+import {
+  InspectorBridge,
+  connectQueryClient,
+  connectSync,
+  connectTypeFetch,
+} from '@tahanabavi/type-devtools-core'
 import { ApiClient } from '@tahanabavi/typefetch'
 import { collectSources, QueryClient } from '@tahanabavi/typefetch-query-core'
 import type { ChannelAdapter, LockAdapter } from '@tahanabavi/typewire-sync'
@@ -117,12 +123,22 @@ export function createStack(options: StackOptions = {}) {
     },
   })
 
+  // DevTools picks up the sync axis here: the connector stamps the tab id on
+  // every HTTP row, and connectSync records mirror/hint/lock/leader events as
+  // their own rows, tagged so the panel can filter and label them.
+  const bridge = new InspectorBridge()
+  connectTypeFetch(http, bridge, { tab: sync.tabs.tabId })
+  connectSync(sync, bridge)
+  const queries = connectQueryClient(client)
+
   return {
     backend,
     http,
     client,
     sync,
     tabs: sync.tabs,
+    bridge,
+    queries,
     getInvoice,
     updateInvoice,
     checkout,

@@ -11,6 +11,9 @@ tabs, keyed on the family's `module.member` ids.
 - **`createTabSync`** — `lock` (`ifAvailable`, shared/exclusive, abort signal),
   `emit`/`on` user topics, and `leader.whenLeader` / `subscribe` / `isLeader`
   backed by a lifetime Web Lock. Zero runtime dependencies.
+- **Instrumentation** — `tabs.instrument({ on })` / `sync.instrument({ on })`
+  observes `message`, `leader` and `gate` events (mirror/hint/adopt/lock
+  outcomes, origin and holder tab ids) without adding a devtools dependency.
 - **`@tahanabavi/typewire-sync/query`** — `syncQueryClient(client, options?)`
   attaches to an existing query client through query-core's `gate` seam: reads
   `mirror` by value (origin timestamp wins), `hint` by invalidation,

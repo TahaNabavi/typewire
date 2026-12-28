@@ -14,6 +14,8 @@ export interface LeaderOptions {
   name: string
   locks: LockAdapter
   post: (body: SyncBody) => void
+  /** Called with the local tab's leader state on every transition. */
+  onChange?: (leader: boolean) => void
 }
 
 /**
@@ -25,7 +27,7 @@ export interface LeaderOptions {
  * `reliable` and refuses, while wasteful-when-doubled work (a poll) proceeds.
  */
 export function createLeader(options: LeaderOptions): LeaderController {
-  const { name, locks, post } = options
+  const { name, locks, post, onChange } = options
   const lockName = `${name}/leader`
   const controller = new AbortController()
   const pending = new Set<() => void>()
@@ -53,6 +55,7 @@ export function createLeader(options: LeaderOptions): LeaderController {
     held = handle
     leader = true
     post({ t: 'leader', state: 'claimed' })
+    onChange?.(true)
     notify(true)
     for (const fn of [...pending]) {
       pending.delete(fn)
@@ -110,6 +113,7 @@ export function createLeader(options: LeaderOptions): LeaderController {
       if (leader) {
         leader = false
         post({ t: 'leader', state: 'released' })
+        onChange?.(false)
         notify(false)
       }
       if (held) {

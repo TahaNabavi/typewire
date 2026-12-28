@@ -1,8 +1,9 @@
-import assert from 'node:assert/strict'
+import { selectEntries } from '@tahanabavi/type-devtools-core'
 import {
   createMemoryChannel,
   createMemoryLocks,
 } from '@tahanabavi/typewire-sync'
+import assert from 'node:assert/strict'
 import { createMemoryBackend } from '../shared/backend.js'
 import { createStack } from '../shared/stack.js'
 
@@ -153,6 +154,39 @@ try {
   offTopic()
 
   // ── 6. Leader: exactly one tab, failover when the holder closes ──────────
+  // DevTools sees the tab axis and sync tags for the traffic above.
+  const entriesA = selectEntries(tabA.bridge.getSnapshot())
+  const entriesB = selectEntries(tabB.bridge.getSnapshot())
+
+  assert.ok(
+    entriesA.some(
+      (entry) => entry.source === 'http' && entry.tab === 'tab_a'
+    ),
+    'the HTTP connector stamps this tab id onto its rows'
+  )
+  assert.ok(
+    entriesB.some(
+      (entry) =>
+        entry.source === 'sync' &&
+        entry.label === 'cart.checkout' &&
+        entry.tab === 'tab_b' &&
+        entry.status === 'error' &&
+        entry.errorKind === 'locked' &&
+        entry.tags?.includes('locked') === true &&
+        entry.tags?.includes('holder:tab_a') === true
+    ),
+    'the locked checkout is a tagged error row on the devtools timeline'
+  )
+  assert.ok(
+    entriesB.some(
+      (entry) =>
+        entry.label === 'report.generate' &&
+        entry.tags?.includes('adopted') === true &&
+        entry.tags?.includes('from:tab_a') === true
+    ),
+    'the adopted report carries the adopting policy and origin tab tags'
+  )
+
   await waitFor(
     () => tabA.tabs.leader.isLeader() || tabB.tabs.leader.isLeader()
   )

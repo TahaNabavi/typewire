@@ -48,6 +48,8 @@ export function transportColor(palette: Palette, transport: string): string {
       return palette.graphql
     case 'grpc':
       return palette.grpc
+    case 'sync':
+      return palette.sync
     default:
       // A third-party adapter. It gets a badge and a neutral colour rather than
       // no badge — the registry is open, so this is a supported case, not a bug.
@@ -97,6 +99,18 @@ export function Timeline({
                 >
                   {transportOf(entry)}
                 </span>
+                {entry.tab && (
+                  <span
+                    data-testid="typewire-row-tab"
+                    style={{
+                      ...styles.tag,
+                      color: palette.accent,
+                      borderColor: palette.accent,
+                    }}
+                  >
+                    {entry.tab}
+                  </span>
+                )}
                 <span style={styles.label}>{entry.label}</span>
                 {entry.errorKind && (
                   <span
@@ -106,6 +120,15 @@ export function Timeline({
                     {entry.errorKind}
                   </span>
                 )}
+                {entry.tags?.map((tag) => (
+                  <span
+                    key={tag}
+                    data-testid="typewire-tag"
+                    style={{ ...styles.tag, color: palette.textMuted }}
+                  >
+                    {tag}
+                  </span>
+                ))}
                 <span
                   style={{
                     ...styles.statusText,
@@ -201,6 +224,22 @@ function Detail({
           {transportOf(entry)}
         </span>
       </Field>
+      {entry.tab && (
+        <Field label="tab" palette={palette}>
+          <span style={{ color: palette.accent }}>{entry.tab}</span>
+        </Field>
+      )}
+      {entry.tags?.length ? (
+        <Field label="tags" palette={palette}>
+          <span style={{ display: 'inline-flex', gap: 4, flexWrap: 'wrap' }}>
+            {entry.tags.map((tag) => (
+              <span key={tag} style={styles.tag}>
+                {tag}
+              </span>
+            ))}
+          </span>
+        </Field>
+      ) : null}
       <Field label="status" palette={palette}>
         <span style={{ color: statusColor(palette, entry.status) }}>
           {entry.status}
@@ -378,6 +417,8 @@ function entryPayload(entry: InspectorEntry) {
     label: entry.label,
     source: entry.source,
     transport: transportOf(entry),
+    tab: entry.tab,
+    tags: entry.tags,
     status: entry.status,
     errorKind: entry.errorKind,
     durationMs: entry.durationMs,

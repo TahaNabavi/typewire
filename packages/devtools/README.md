@@ -24,6 +24,7 @@ import {
   InspectorBridge,
   connectTypeFetch,
   connectTypeSocket,
+  connectSync,
   connectQueryClient,
   TypeDevtools,
 } from '@tahanabavi/type-devtools'
@@ -31,6 +32,9 @@ import {
 const bridge = new InspectorBridge()
 connectTypeFetch(apiClient, bridge) // HTTP
 connectTypeSocket(socketClient, bridge) // WebSocket
+
+// Optional: cross-tab sync rows and tabs on the timeline.
+connectSync(sync, bridge)
 
 // Optional: attach a query client to unlock the Cache tab.
 const queries = connectQueryClient(queryClient)
@@ -59,15 +63,24 @@ function Root() {
 ## What's in it
 
 **Timeline.** One row per call, tagged by the **wire it travelled on**, newest
-first. Filter by wire and status (`pending` / `success` / `error`), search across
-labels, payloads, error kinds _and_ transports, and **pause** to freeze the
-stream while you read. Select a row for the full input / output / error.
+first. Filter by wire, tab and status (`pending` / `success` / `error`), search
+across labels, payloads, error kinds, transports, tabs _and_ tags, and **pause**
+to freeze the stream while you read. Select a row for the full input / output /
+error.
 
 Since typefetch grew a transport registry, one client speaks REST, GraphQL and
-gRPC — so the badge shows `http` / `graphql` / `grpc` / `ws`, and the wire filter
-is built from the traffic that actually arrived. An app that speaks one wire
-never sees a filter it can't use; an app that registers a transport of its own
-gets a badge for it without a change in here.
+gRPC — so the badge shows `http` / `graphql` / `grpc` / `ws` / `sync`, and the
+wire filter is built from the traffic that actually arrived. An app that speaks
+one wire never sees a filter it can't use; an app that registers a transport of
+its own gets a badge for it without a change in here.
+
+**Tab axis and sync tags.** Pass `{ tab: sync.tabs.tabId }` to
+`connectTypeFetch` / `connectTypeSocket` and rows carry a tab chip; the tab
+filter appears only when traffic came from more than one tab. `connectSync`
+adds `source: "sync"` rows for mirror/hint messages, lock claims, leader
+elections and gate decisions, each with action tags (`outbound`, `mirror`,
+`locked`, `adopted`, `from:tab_a`, `holder:tab_a`, …). The detail pane shows the
+tab and tags, and copied JSON includes both.
 
 **Normalized failures.** A failed row shows typefetch's `ErrorKind` beside its
 status, so `404`, gRPC code `5` and GraphQL `extensions.code: "NOT_FOUND"` all

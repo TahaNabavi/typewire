@@ -29,6 +29,23 @@ describe('selectEntries', () => {
     expect(entries[0]?.tab).toBeUndefined()
   })
 
+  it('aggregates tags across the row, deduped in first-seen order', () => {
+    const entries = selectEntries([
+      event({ kind: 'start', tags: ['outbound', 'mirror'] }),
+      event({
+        kind: 'success',
+        tags: ['mirror', 'lock', 'from:tab_b'],
+      }),
+    ])
+
+    expect(entries[0]?.tags).toEqual([
+      'outbound',
+      'mirror',
+      'lock',
+      'from:tab_b',
+    ])
+  })
+
   it('returns nothing for an empty log', () => {
     expect(selectEntries([])).toEqual([])
   })

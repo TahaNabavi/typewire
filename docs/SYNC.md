@@ -348,7 +348,7 @@ All additive. The package is not allowed to fork anyone's pipeline (design law 3
 | `query-core`    | a `gate` on `QueryClientOptions`                                                                                             | The one seam §8.3–8.4 need. Also what `typewire-offline` needs — one hook, three consumers                                                           |
 | `query-core`    | `sources` — an `endpointId` → endpoint resolver, defaulting to a map built from a client's `modules`                         | §8.2 must write a mirrored value through the typed API. [`OFFLINE.md`](./OFFLINE.md) needs the same lookup to hydrate                                |
 | `typesocket`    | `leaderOnly?: boolean` beside `autoConnect` in [`types.ts:336`](../packages/typesocket/src/types.ts#L336)                    | One socket per browser, inbound frames fanned out over the channel                                                                                   |
-| `devtools-core` | a `tab` axis on `InspectorEvent`                                                                                             | Who leads, which locks wait, which writes were adopted rather than fetched. A new axis exactly as `transport` was in 8a — not a widening of `source` |
+| `devtools-core` | `tab` and `tags` axes on `InspectorEvent`, connector `{ tab, tags }` options and `connectSync`                             | Who leads, which locks wait, which writes were adopted rather than fetched, plus action tags (`mirror`, `locked`, `from:tab_a`) on sync rows. A new axis exactly as `transport` was in 8a — not a widening of `source` |
 | `cli`           | one question in `typewire init` when a query client is scaffolded                                                            | Nothing here works if nobody knows it exists                                                                                                         |
 
 ```ts
@@ -374,8 +374,11 @@ for landing it separately and ahead of this package.
 > `reason` on the `removed` event
 > ([release notes](../packages/query-core/docs/releases/v1.2.0.md)). The
 > `typesocket`, `devtools-core` and `cli` rows shipped alongside this package
-> (M5): `leaderOnly` in typesocket 2.3.0, the `tab` axis in devtools-core 1.3.0,
-> and the `init` question in CLI 0.2.0.
+> (M5): `leaderOnly` in typesocket 2.3.0, the `tab`/`tags` axes and
+> `connectSync` in devtools-core 1.3.0, tab/tag rendering in devtools 1.2.0, and
+> the `init` question in CLI 0.2.0. Sync itself exposes `instrument({ on })`
+> emitting `message`, `leader` and `gate` events so the timeline needs no
+> sync-specific dependency.
 
 ---
 
@@ -506,7 +509,7 @@ written, and a changeset exists — `AGENTS.md`'s definition, unchanged.
 | M2  | Layer 0                | both adapters, all four implementations, the protocol, the memory harness. **Done** (sync 0.1.0)                            |
 | M3  | `createTabSync`        | lock · channel · leader, tier 3 complete and independently useful. **Done**                                                  |
 | M4  | `./query`              | mirror, single-flight, the policy map, the write policies. **Done**                                                          |
-| M5  | The rest of the family | `leaderOnly`, the devtools tab axis, the `init` question. **Done** (typesocket 2.3.0, devtools-core 1.3.0, cli 0.2.0)        |
+| M5  | The rest of the family | `leaderOnly`, the devtools tab/tags axes + `connectSync`, the `init` question. **Done** (typesocket 2.3.0, devtools-core 1.3.0, devtools 1.2.0, cli 0.2.0) |
 
 M3 is a shippable package on its own. If M4 slips, nothing that shipped is a
 half-feature.

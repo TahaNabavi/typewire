@@ -209,6 +209,7 @@ a correctness bug.
 | `tabs.leader.whenLeader(fn)`    | Run `fn` once when this tab becomes leader (immediately if already leader); returns cancel   |
 | `tabs.leader.subscribe(listener)` | Called with `true`/`false` on leader transitions; returns an unsubscribe                   |
 | `tabs.leader.isLeader()`        | Current state                                                                               |
+| `tabs.instrument(hook)`         | Observe messages, gate decisions and leader transitions; returns an unsubscribe              |
 | `tabs.close()`                  | Release the leader lock, close the channel, stop listening                                  |
 
 Leader election is implemented by holding the lock `${name}/leader` for the
@@ -219,6 +220,32 @@ in the worst case in two tabs — so exactly-once work should check
 
 User topics are delivered with a `SyncEnvelopeMeta`:
 `{ tab, at, seq, app? }`.
+
+## Instrumentation
+
+Both `createTabSync` and `syncQueryClient` expose the same `instrument({ on })`
+seam as typefetch and typesocket — zero cost when nobody is subscribed, and no
+dependency on devtools:
+
+```ts
+const off = sync.instrument({
+  on: (event) => {
+    // 'message' | 'leader' | 'gate'
+    console.log(event.type, event.tab, event.ts)
+  },
+})
+off()
+```
+
+| Event     | Carries                                                                                          |
+| --------- | ------------------------------------------------------------------------------------------------ |
+| `message` | `direction` (`out` / `in`) and the full `SyncMessage` (mirror, hint, invalidate, lock, leader…)   |
+| `leader`  | `name` and the local `leader` boolean on every transition                                        |
+| `gate`    | `kind`, `endpointId`, `key?`, `policy`, `outcome` (`ran` / `adopted` / `locked` / `unavailable` / `timeout`), `from?`, `holder?` |
+
+This is what feeds the DevTools timeline: `connectSync(sync, bridge)` from
+`@tahanabavi/type-devtools-core` maps these events to `source: "sync"` rows with
+the tab id and action tags (`outbound`, `mirror`, `locked`, `from:tab_a`, …).
 
 ---
 
@@ -311,7 +338,7 @@ const tabB = syncQueryClient(clientB, { channel: hub.connect(), locks, tab: 'tab
 | `resolvePolicy` / `effectivePolicy` / `matchesId` / `isExcluded` | function | Policy resolution (`exact` → `"module.*"` → `"*"`) and exclusions    |
 | `getTabId` / `mintTabId`                                       | function  | Per-tab identity                                                      |
 | `createLockedError` / `createUnavailableError`                 | function  | The two `SyncError` builders                                          |
-| `TabSync`, `Leader`, `ChannelAdapter`, `LockAdapter`, `PolicyMap`, `SyncPolicy`, `SyncMessage`, `SyncBody`, `SyncEnvelope`, `SyncLockedError`, `SyncUnavailableError`, `*Options` | types | Types for the seams and results |
+| `TabSync`, `Leader`, `ChannelAdapter`, `LockAdapter`, `PolicyMap`, `SyncPolicy`, `SyncMessage`, `SyncBody`, `SyncEnvelope`, `SyncLockedError`, `SyncUnavailableError`, `SyncInstrumentationHook`, `TabSyncEvent`, `SyncGateOutcome`, `*Options` | types | Types for the seams and results |
 
 **Query binding — `@tahanabavi/typewire-sync/query`**
 
@@ -319,7 +346,7 @@ const tabB = syncQueryClient(clientB, { channel: hub.connect(), locks, tab: 'tab
 | ----------------------------------------------------- | -------- | --------------------------------------------------------------------- |
 | `syncQueryClient(queryClient, options?)`              | function | Attach mirror / single-flight / write policies through query-core's `gate` seam |
 | `SyncQueryOptions`                                    | type     | `name`, `app`, `exclude`, `policy`, `maxPayloadBytes`, `takeoverAfter`, `channel`, `locks`, `tab` |
-| `QuerySync`                                           | type     | `{ close(), tabs, reliable }`                                         |
+| `QuerySync`                                           | type     | `{ close(), tabs, reliable, instrument(hook) }`                       |
 
 `SyncQueryOptions` defaults: `name` `'typewire-sync'`, `maxPayloadBytes` 64 KB,
 `takeoverAfter` 5000 ms. `close()` restores the previous gate only if the sync

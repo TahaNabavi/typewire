@@ -51,6 +51,7 @@ export interface TypeDevtoolsProps {
 type Tab = 'timeline' | 'cache' | 'settings'
 /** `"all"` or one wire's name. Open, because the transport registry is. */
 type TransportFilter = 'all' | (string & {})
+type TabFilter = 'all' | (string & {})
 type StatusFilter = 'all' | 'pending' | 'success' | 'error'
 type Size = 'normal' | 'large' | 'full'
 
@@ -59,7 +60,7 @@ type Size = 'normal' | 'large' | 'full'
  * adapter — sorts after these, alphabetically, so the row of chips stays stable
  * as traffic arrives instead of reordering itself under the cursor.
  */
-const TRANSPORT_ORDER = ['http', 'graphql', 'grpc', 'ws']
+const TRANSPORT_ORDER = ['http', 'graphql', 'grpc', 'ws', 'sync']
 
 const SIZES: Record<Size, { width: string; height: string }> = {
   normal: {
@@ -123,6 +124,7 @@ export function TypeDevtools({
   const [tab, setTab] = useState<Tab>('timeline')
   const [size, setSize] = useState<Size>('normal')
   const [transportFilter, setTransportFilter] = useState<TransportFilter>('all')
+  const [tabFilter, setTabFilter] = useState<TabFilter>('all')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [search, setSearch] = useState('')
   const [paused, setPaused] = useState(false)
@@ -149,12 +151,13 @@ export function TypeDevtools({
     const rows = source.filter(
       (entry) =>
         (transportFilter === 'all' || transportOf(entry) === transportFilter) &&
+        (tabFilter === 'all' || entry.tab === tabFilter) &&
         (statusFilter === 'all' || entry.status === statusFilter) &&
         (term === '' || matchesEntry(entry, term))
     )
     // Newest first: the row you care about is the one that just happened.
     return [...rows].reverse()
-  }, [source, transportFilter, statusFilter, search])
+  }, [source, transportFilter, tabFilter, statusFilter, search])
 
   // Derived from the traffic rather than hard-coded: which wires an app speaks
   // is its own business, and a REST-only app has no use for a `graphql` chip it
@@ -163,6 +166,7 @@ export function TypeDevtools({
     () => transportOptions(source, transportFilter),
     [source, transportFilter]
   )
+  const tabs = useMemo(() => tabOptions(source, tabFilter), [source, tabFilter])
 
   const selected = entries.find((e) => e.key === selectedKey) ?? null
   const stats = useMemo(() => summarize(entries), [entries])
@@ -279,6 +283,25 @@ export function TypeDevtools({
                         testId={`typewire-filter-${value}`}
                         active={transportFilter === value}
                         onClick={() => setTransportFilter(value)}
+                      >
+                        {value}
+                      </Chip>
+                    ))}
+                  </div>
+                )}
+                {/*
+                  Same rule for the tab axis: one tab is not a choice. Chips
+                  appear only when traffic arrived from more than one runtime,
+                  or while a tab filter is active so it can be turned off.
+                */}
+                {(tabs.length > 2 || tabFilter !== 'all') && (
+                  <div style={styles.filters}>
+                    {tabs.map((value) => (
+                      <Chip
+                        key={value}
+                        testId={`typewire-tabfilter-${value}`}
+                        active={tabFilter === value}
+                        onClick={() => setTabFilter(value)}
                       >
                         {value}
                       </Chip>
@@ -468,12 +491,24 @@ function transportOptions(
   return ['all', ...sorted]
 }
 
+function tabOptions(entries: InspectorEntry[], active: TabFilter): TabFilter[] {
+  const seen = new Set<string>()
+  for (const entry of entries) {
+    if (entry.tab) seen.add(entry.tab)
+  }
+  if (active !== 'all') seen.add(active)
+  return ['all', ...[...seen].sort((a, b) => a.localeCompare(b))]
+}
+
 function matchesEntry(entry: InspectorEntry, term: string): boolean {
   if (entry.label.toLowerCase().includes(term)) return true
-  // Searchable, so "not_found" or "grpc" narrows the list the same way an
-  // endpoint name does — the two things you actually type when hunting a bug.
+  // Searchable, so "not_found", "grpc" or a tab/tag name narrows the list the
+  // same way an endpoint name does — the things you actually type when hunting
+  // a bug across runtimes.
   if (entry.errorKind?.toLowerCase().includes(term)) return true
   if (transportOf(entry).toLowerCase().includes(term)) return true
+  if (entry.tab?.toLowerCase().includes(term)) return true
+  if (entry.tags?.some((tag) => tag.toLowerCase().includes(term))) return true
   for (const value of [entry.input, entry.output, entry.error]) {
     if (
       value !== undefined &&

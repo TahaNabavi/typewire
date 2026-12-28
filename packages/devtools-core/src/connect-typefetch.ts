@@ -1,5 +1,7 @@
 import type { InspectorBridge } from './bridge'
+import { connectorFields } from './connector-fields'
 import type {
+  ConnectorOptions,
   Instrumentable,
   TypeFetchOverride,
   TypeFetchRequestEvent,
@@ -20,8 +22,10 @@ export type TypeFetchLike = Instrumentable<
  */
 export function connectTypeFetch(
   client: TypeFetchLike,
-  bridge: InspectorBridge
+  bridge: InspectorBridge,
+  options: ConnectorOptions = {}
 ): () => void {
+  const fields = connectorFields(options)
   return client.instrument({
     on: (event) => {
       switch (event.type) {
@@ -33,6 +37,7 @@ export function connectTypeFetch(
             label: event.endpointId,
             ts: event.timestamp,
             payload: event.input,
+            ...fields,
             // Defaulted, not left blank: a typefetch older than the transport
             // registry reports none, and every call it could possibly make was
             // HTTP. Showing "http" is the truth there; showing nothing would
@@ -50,6 +55,7 @@ export function connectTypeFetch(
             // typefetch reports elapsed time, not a wall clock, on completion.
             ts: Date.now(),
             payload: event.data,
+            ...fields,
             durationMs: event.durationMs,
             meta: { fromMock: event.fromMock },
           })
@@ -62,6 +68,7 @@ export function connectTypeFetch(
             label: event.endpointId,
             ts: Date.now(),
             payload: event.error,
+            ...fields,
             durationMs: event.durationMs,
             // `kind` is lifted out of the error rather than left inside it.
             // `status` is meaningless on gRPC and GraphQL, so it is the only

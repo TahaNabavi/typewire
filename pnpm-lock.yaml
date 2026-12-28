@@ -275,6 +275,12 @@ importers:
 
   examples/sync:
     dependencies:
+      '@tahanabavi/type-devtools':
+        specifier: workspace:*
+        version: link:../../packages/devtools
+      '@tahanabavi/type-devtools-core':
+        specifier: workspace:*
+        version: link:../../packages/devtools-core
       '@tahanabavi/typefetch':
         specifier: workspace:*
         version: link:../../packages/typefetch

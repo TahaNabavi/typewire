@@ -1,3 +1,4 @@
+import { TypeDevtools } from '@tahanabavi/type-devtools'
 import { TypeFetchProvider } from '@tahanabavi/typefetch-react'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -17,6 +18,7 @@ createRoot(container).render(
   <StrictMode>
     <TypeFetchProvider client={stack.client}>
       <App stack={stack} />
+      <TypeDevtools bridge={stack.bridge} queries={stack.queries} />
     </TypeFetchProvider>
   </StrictMode>
 )

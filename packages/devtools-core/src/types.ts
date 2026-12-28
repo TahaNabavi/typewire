@@ -62,6 +62,12 @@ export interface InspectorEvent {
    * adopted rather than fetched).
    */
   tab?: string
+  /**
+   * Free-form tags attached to the row: sync directions, mirror policies,
+   * lock actions, or anything a connector wants to surface as a chip/label.
+   * Aggregated across a row's events by `selectEntries`.
+   */
+  tags?: string[]
   /** Transport-specific extras (`fromMock`, `queued`, `direction`, `by`, …). */
   meta?: Record<string, unknown>
 }
@@ -110,6 +116,8 @@ export interface InspectorEntry {
    * the client or sync layer never reported one.
    */
   tab?: string
+  /** All tags carried by the row's events, deduped in first-seen order. */
+  tags?: string[]
   /**
    * The failure's normalized classification — typefetch's `ErrorKind`, hoisted
    * out of the error so a panel can show and filter on it without reaching into
@@ -151,6 +159,85 @@ export interface Instrumentable<TEvent, TOverride> {
     on?: (event: TEvent) => void
     resolveOverride?: (id: string, input: unknown) => TOverride | undefined
   }): () => void
+}
+
+/** Options shared by the request connectors (`connectTypeFetch`, `connectTypeSocket`). */
+export interface ConnectorOptions {
+  /** Stamp every recorded event with the runtime's tab id (the sync axis). */
+  tab?: string
+  /** Extra tags attached to every row this connector produces. */
+  tags?: string[]
+}
+
+/**
+ * A cross-tab sync message, structurally. `typewire-sync` is not a dependency
+ * of devtools-core (just like typefetch/typesocket), so the connector reads the
+ * protocol's fields without importing the package.
+ */
+export interface SyncMessageLike {
+  p?: number
+  app?: string
+  tab: string
+  at?: number
+  seq?: number
+  t:
+    | 'data'
+    | 'hint'
+    | 'invalidate'
+    | 'remove'
+    | 'claim'
+    | 'result'
+    | 'leader'
+    | 'user'
+  key?: string
+  id?: string
+  ids?: string[]
+  data?: unknown
+  lock?: string
+  released?: boolean
+  ok?: boolean
+  error?: unknown
+  state?: 'claimed' | 'released'
+  topic?: string
+  payload?: unknown
+}
+
+/** The sync layer's instrumentation event, structurally. */
+export type SyncEventLike =
+  | {
+      type: 'message'
+      tab: string
+      ts: number
+      direction: 'out' | 'in'
+      message: SyncMessageLike
+    }
+  | {
+      type: 'leader'
+      tab: string
+      ts: number
+      name: string
+      leader: boolean
+    }
+  | {
+      type: 'gate'
+      tab: string
+      ts: number
+      kind: 'query' | 'mutation'
+      endpointId: string
+      key?: string
+      policy: string
+      outcome: string
+      from?: string
+      holder?: string
+    }
+
+/**
+ * What `connectSync` needs from a sync object: the same `instrument` seam the
+ * transports expose, narrowed to the sync event stream. `createTabSync` and
+ * `syncQueryClient` both satisfy it.
+ */
+export interface SyncLike {
+  instrument(hook: { on?: (event: SyncEventLike) => void }): () => void
 }
 
 /**

@@ -27,7 +27,7 @@
       "slug": "primitives",
       "title": "Primitives",
       "readme": true,
-      "sections": ["Primitives"]
+      "sections": ["Primitives", "Instrumentation"]
     },
     {
       "slug": "adapters",

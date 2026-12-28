@@ -15,6 +15,10 @@ import type {
 
 import type { ChannelAdapter } from './channel/types'
 import { createLockedError, createUnavailableError } from './errors'
+import type {
+  SyncGateOutcome,
+  SyncInstrumentationHook,
+} from './instrument'
 import type { LockAdapter } from './lock/types'
 import {
   effectivePolicy,
@@ -51,12 +55,15 @@ export interface QuerySync {
   readonly tabs: TabSync
   /** Whether the lock adapter guarantees mutual exclusion. */
   readonly reliable: boolean
+  /** Observe messages, gate decisions and leader transitions. */
+  instrument(hook: SyncInstrumentationHook): () => void
 }
 
 type ResultOutcome = {
   ok: boolean
   data?: unknown
   error?: unknown
+  from?: string
 }
 
 type ResultWaiter = {
@@ -155,6 +162,23 @@ export function syncQueryClient(
     ...(options.tab !== undefined ? { tab: options.tab } : {}),
   })
 
+  const recordGate = (fields: {
+    kind: 'query' | 'mutation'
+    endpointId: string
+    key?: string
+    policy: ReturnType<typeof effectivePolicy>
+    outcome: SyncGateOutcome
+    from?: string
+    holder?: string
+  }) => {
+    runtime.emitEvent({
+      type: 'gate',
+      tab: runtime.tabId,
+      ts: Date.now(),
+      ...fields,
+    })
+  }
+
   const policyConfig = {
     ...(options.policy !== undefined ? { policy: options.policy } : {}),
     ...(options.exclude !== undefined ? { exclude: options.exclude } : {}),
@@ -234,7 +258,12 @@ export function syncQueryClient(
     }
   }
 
-  const applyHintToLocal = (key: string, policy: SyncPolicy) => {
+  const applyHintToLocal = (
+    key: string,
+    endpointId: string,
+    policy: SyncPolicy,
+    from?: string
+  ) => {
     if (policy === 'local') return
     const localQuery = client.cache.get(key)
     if (!localQuery) return
@@ -250,6 +279,14 @@ export function syncQueryClient(
     } finally {
       applyingInbound = false
     }
+    recordGate({
+      kind: 'query',
+      endpointId,
+      key,
+      policy,
+      outcome: 'hinted',
+      ...(from !== undefined ? { from } : {}),
+    })
   }
 
   const handleData = (message: Extract<SyncMessage, { t: 'data' }>) => {
@@ -263,7 +300,7 @@ export function syncQueryClient(
     // (perhaps with a looser policy) broadcast one; invalidate instead and let
     // this tab fetch under its own credentials.
     if (policy === 'hint') {
-      applyHintToLocal(message.key, policy)
+      applyHintToLocal(message.key, message.id, policy, message.tab)
       return
     }
 
@@ -305,10 +342,19 @@ export function syncQueryClient(
     } finally {
       applyingInbound = false
     }
+    recordGate({
+      kind: 'query',
+      endpointId: message.id,
+      key: message.key,
+      policy,
+      outcome: 'adopted',
+      from: message.tab,
+    })
   }
 
   const handleHint = (message: Extract<SyncMessage, { t: 'hint' }>) => {
-    applyHintToLocal(message.key, policyFor(message.id, 'query'))
+    const policy = policyFor(message.id, 'query')
+    applyHintToLocal(message.key, message.id, policy, message.tab)
   }
 
   const handleInvalidate = (
@@ -328,6 +374,15 @@ export function syncQueryClient(
       client.invalidateQueries({ endpointId: ids })
     } finally {
       applyingInbound = false
+    }
+    for (const id of ids) {
+      recordGate({
+        kind: 'query',
+        endpointId: id,
+        policy: policyFor(id, 'query'),
+        outcome: 'invalidated',
+        from: message.tab,
+      })
     }
   }
 
@@ -350,6 +405,14 @@ export function syncQueryClient(
     } finally {
       applyingInbound = false
     }
+    recordGate({
+      kind: 'query',
+      endpointId: message.id,
+      key: message.key,
+      policy: policyFor(message.id, 'query'),
+      outcome: 'removed',
+      from: message.tab,
+    })
   }
 
   const unsubscribeMessages = runtime.onMessage((message) => {
@@ -371,6 +434,7 @@ export function syncQueryClient(
           ok: message.ok,
           data: message.data,
           error: message.error,
+          from: message.tab,
         })
         return
       default:
@@ -438,11 +502,27 @@ export function syncQueryClient(
     const lock = `q:${ctx.key}`
     // An unreliable lock adapter degrades to a plain local fetch: a duplicate
     // read is a cost, not a correctness bug.
-    if (!runtime.reliable) return run()
+    if (!runtime.reliable) {
+      recordGate({
+        kind: 'query',
+        endpointId: ctx.endpointId,
+        key: ctx.key,
+        policy: 'single-flight',
+        outcome: 'ran',
+      })
+      return run()
+    }
 
     const handle = await runtime.locks.acquire(lock, { ifAvailable: true })
     if (handle) {
       runtime.claim(lock, false)
+      recordGate({
+        kind: 'query',
+        endpointId: ctx.endpointId,
+        key: ctx.key,
+        policy: 'single-flight',
+        outcome: 'ran',
+      })
       try {
         const data = await run()
         runtime.post({ t: 'result', lock, ok: true, data })
@@ -470,8 +550,27 @@ export function syncQueryClient(
     }
 
     const outcome = await waitForResult(lock, takeoverAfter)
-    if (outcome === 'timeout') return run()
-    if (outcome.ok) return outcome.data
+    if (outcome === 'timeout') {
+      recordGate({
+        kind: 'query',
+        endpointId: ctx.endpointId,
+        key: ctx.key,
+        policy: 'single-flight',
+        outcome: 'timeout',
+      })
+      return run()
+    }
+    if (outcome.ok) {
+      recordGate({
+        kind: 'query',
+        endpointId: ctx.endpointId,
+        key: ctx.key,
+        policy: 'single-flight',
+        outcome: 'adopted',
+        ...(outcome.from !== undefined ? { from: outcome.from } : {}),
+      })
+      return outcome.data
+    }
     throw deserializeError(outcome.error)
   }
 
@@ -482,15 +581,38 @@ export function syncQueryClient(
   ): Promise<unknown> => {
     const lock = `m:${ctx.key}`
     if (!runtime.reliable) {
+      recordGate({
+        kind: 'mutation',
+        endpointId: ctx.endpointId,
+        key: ctx.key,
+        policy: mode,
+        outcome: 'unavailable',
+      })
       throw createUnavailableError(lock)
     }
 
     if (mode === 'exclusive') {
       const handle = await runtime.locks.acquire(lock, { ifAvailable: true })
       if (!handle) {
-        throw createLockedError(runtime.getHolder(lock) ?? 'unknown')
+        const holder = runtime.getHolder(lock) ?? 'unknown'
+        recordGate({
+          kind: 'mutation',
+          endpointId: ctx.endpointId,
+          key: ctx.key,
+          policy: 'exclusive',
+          outcome: 'locked',
+          holder,
+        })
+        throw createLockedError(holder)
       }
       runtime.claim(lock, false)
+      recordGate({
+        kind: 'mutation',
+        endpointId: ctx.endpointId,
+        key: ctx.key,
+        policy: 'exclusive',
+        outcome: 'ran',
+      })
       try {
         return await run()
       } finally {
@@ -501,8 +623,24 @@ export function syncQueryClient(
 
     if (mode === 'queue') {
       const handle = await runtime.locks.acquire(lock)
-      if (!handle) throw createUnavailableError(lock)
+      if (!handle) {
+        recordGate({
+          kind: 'mutation',
+          endpointId: ctx.endpointId,
+          key: ctx.key,
+          policy: 'queue',
+          outcome: 'unavailable',
+        })
+        throw createUnavailableError(lock)
+      }
       runtime.claim(lock, false)
+      recordGate({
+        kind: 'mutation',
+        endpointId: ctx.endpointId,
+        key: ctx.key,
+        policy: 'queue',
+        outcome: 'ran',
+      })
       try {
         return await run()
       } finally {
@@ -515,6 +653,13 @@ export function syncQueryClient(
     const handle = await runtime.locks.acquire(lock, { ifAvailable: true })
     if (handle) {
       runtime.claim(lock, false)
+      recordGate({
+        kind: 'mutation',
+        endpointId: ctx.endpointId,
+        key: ctx.key,
+        policy: 'adopt',
+        outcome: 'ran',
+      })
       try {
         const data = await run()
         runtime.post({ t: 'result', lock, ok: true, data })
@@ -534,8 +679,27 @@ export function syncQueryClient(
     }
 
     const outcome = await waitForResult(lock, takeoverAfter)
-    if (outcome === 'timeout') return run()
-    if (outcome.ok) return outcome.data
+    if (outcome === 'timeout') {
+      recordGate({
+        kind: 'mutation',
+        endpointId: ctx.endpointId,
+        key: ctx.key,
+        policy: 'adopt',
+        outcome: 'timeout',
+      })
+      return run()
+    }
+    if (outcome.ok) {
+      recordGate({
+        kind: 'mutation',
+        endpointId: ctx.endpointId,
+        key: ctx.key,
+        policy: 'adopt',
+        outcome: 'adopted',
+        ...(outcome.from !== undefined ? { from: outcome.from } : {}),
+      })
+      return outcome.data
+    }
     throw deserializeError(outcome.error)
   }
 
@@ -576,6 +740,7 @@ export function syncQueryClient(
   return {
     close,
     tabs,
+    instrument: tabs.instrument,
     get reliable() {
       return tabs.reliable
     },

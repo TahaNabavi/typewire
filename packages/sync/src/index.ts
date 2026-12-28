@@ -22,6 +22,12 @@ export type {
 
 export type { Leader } from './leader'
 
+export type {
+  SyncGateOutcome,
+  SyncInstrumentationHook,
+  TabSyncEvent,
+} from './instrument'
+
 export { PROTOCOL_VERSION, isSyncMessage } from './protocol'
 export type {
   SyncBody,

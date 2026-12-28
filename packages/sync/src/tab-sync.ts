@@ -5,6 +5,10 @@ import {
 } from './channel/memory'
 import { createStorageChannel } from './channel/storage'
 import type { ChannelAdapter } from './channel/types'
+import type {
+  SyncInstrumentationHook,
+  TabSyncEvent,
+} from './instrument'
 import {
   createLeader,
   type Leader,
@@ -67,6 +71,11 @@ export interface TabSync {
     handler: (payload: T, meta: SyncEnvelopeMeta) => void
   ): () => void
   readonly leader: Leader
+  /**
+   * Observe messages, gate decisions and leader transitions. Zero cost when
+   * nobody is subscribed; returns an unsubscribe function.
+   */
+  instrument(hook: SyncInstrumentationHook): () => void
   close(): void
 }
 
@@ -90,6 +99,7 @@ export interface SyncRuntime {
   readonly reliable: boolean
   post(body: SyncBody, at?: number): SyncMessage
   onMessage(handler: (message: SyncMessage) => void): () => void
+  emitEvent(event: TabSyncEvent): void
   getHolder(lock: string): string | undefined
   claim(lock: string, released?: boolean): void
   close(): void
@@ -136,8 +146,19 @@ export function createSync(options: TabSyncOptions = {}): {
 
   let seq = 0
   const messageHandlers = new Set<(message: SyncMessage) => void>()
+  const eventHandlers = new Set<(event: TabSyncEvent) => void>()
   const holders = new Map<string, string>()
   let closed = false
+
+  const emitEvent = (event: TabSyncEvent) => {
+    for (const handler of [...eventHandlers]) {
+      try {
+        handler(event)
+      } catch (error) {
+        console.error('[typewire-sync] instrumentation handler threw', error)
+      }
+    }
+  }
 
   const unsubscribeChannel = channel.subscribe((message) => {
     if (closed) return
@@ -146,6 +167,14 @@ export function createSync(options: TabSyncOptions = {}): {
     if (message.p !== PROTOCOL_VERSION) return
     if (message.app !== app) return
     if (message.tab === tabId) return
+
+    emitEvent({
+      type: 'message',
+      tab: tabId,
+      ts: Date.now(),
+      direction: 'in',
+      message,
+    })
 
     if (message.t === 'claim') {
       if (message.released) {
@@ -182,6 +211,13 @@ export function createSync(options: TabSyncOptions = {}): {
         ...body,
       } as SyncMessage
       channel.post(message)
+      emitEvent({
+        type: 'message',
+        tab: tabId,
+        ts: Date.now(),
+        direction: 'out',
+        message,
+      })
       return message
     },
     onMessage(handler) {
@@ -190,6 +226,7 @@ export function createSync(options: TabSyncOptions = {}): {
         messageHandlers.delete(handler)
       }
     },
+    emitEvent,
     getHolder(lock) {
       return holders.get(lock)
     },
@@ -205,6 +242,7 @@ export function createSync(options: TabSyncOptions = {}): {
       if (closed) return
       closed = true
       messageHandlers.clear()
+      eventHandlers.clear()
       unsubscribeChannel()
       channel.close()
     },
@@ -214,6 +252,15 @@ export function createSync(options: TabSyncOptions = {}): {
     name,
     locks: locks!,
     post: (body) => runtime.post(body),
+    onChange: (leader) => {
+      emitEvent({
+        type: 'leader',
+        tab: tabId,
+        ts: Date.now(),
+        name,
+        leader,
+      })
+    },
   })
 
   const topics = new Map<
@@ -293,6 +340,14 @@ export function createSync(options: TabSyncOptions = {}): {
       }
     },
     leader: internalLeader,
+    instrument(hook) {
+      if (closed || !hook.on) return () => {}
+      const handler = hook.on
+      eventHandlers.add(handler)
+      return () => {
+        eventHandlers.delete(handler)
+      }
+    },
     close() {
       if (closed) return
       internalLeader.close()
