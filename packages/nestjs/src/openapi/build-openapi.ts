@@ -1,6 +1,9 @@
-import type { Contracts, EndpointDefZ } from '@tahanabavi/typefetch'
+import type {
+  AnySchema,
+  Contracts,
+  EndpointDefZ,
+} from '@tahanabavi/typefetch'
 import { isHttpEndpoint } from '../transport'
-import type { z } from 'zod'
 import {
   getObjectShape,
   getDefType,
@@ -186,7 +189,7 @@ function buildOperation(
 }
 
 function buildParameters(
-  partSchema: z.ZodTypeAny,
+  partSchema: AnySchema,
   location: 'path' | 'query' | 'header'
 ): OpenApiParameter[] {
   const { properties, required } = toParameterSchemas(unwrapSchema(partSchema))
@@ -209,7 +212,7 @@ function buildParameters(
 }
 
 function buildRequestBody(
-  bodySchema: z.ZodTypeAny,
+  bodySchema: AnySchema,
   bodyType: EndpointDefZ['bodyType']
 ): OpenApiOperation['requestBody'] {
   const unwrapped = unwrapSchema(bodySchema)

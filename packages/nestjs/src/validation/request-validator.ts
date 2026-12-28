@@ -1,9 +1,9 @@
-import type { AnyEndpointDefZ } from '@tahanabavi/typefetch'
-import type { z } from 'zod'
+import type { AnyEndpointDefZ, AnySchema } from '@tahanabavi/typefetch'
 import { ContractValidationException, formatZodIssues } from '../exceptions'
 import { isHttpEndpoint } from '../transport'
 import type { ParsedContractRequest } from '../types'
 import { coerceInput } from './coerce'
+import { safeValidate } from './validate'
 import {
   getDefType,
   getObjectShape,
@@ -67,7 +67,7 @@ export function validateRequest(
 }
 
 function validateStructured(
-  requestSchema: z.ZodTypeAny,
+  requestSchema: AnySchema,
   raw: RawRequestParts,
   options: ValidateOptions,
   formData: boolean
@@ -83,7 +83,7 @@ function validateStructured(
         const value = options.coerce
           ? coerceInput(schema, raw.params, 'query')
           : raw.params
-        const result = schema.safeParse(value)
+        const result = safeValidate(schema, value)
         if (result.success) {
           parsed.path = result.data as Record<string, unknown>
           input.path = result.data
@@ -97,7 +97,7 @@ function validateStructured(
         const value = options.coerce
           ? coerceInput(schema, raw.query, 'query')
           : raw.query
-        const result = schema.safeParse(value)
+        const result = safeValidate(schema, value)
         if (result.success) {
           parsed.query = result.data as Record<string, unknown>
           input.query = result.data
@@ -146,7 +146,7 @@ function validateStructured(
           parsed.headers = value as Record<string, string>
           break
         }
-        const result = schema.safeParse(value)
+        const result = safeValidate(schema, value)
         if (result.success) {
           parsed.headers = (result.data ?? {}) as Record<string, string>
           input[part] = result.data
@@ -167,7 +167,7 @@ function validateStructured(
 }
 
 function validateFlat(
-  requestSchema: z.ZodTypeAny,
+  requestSchema: AnySchema,
   raw: RawRequestParts,
   options: ValidateOptions,
   formData: boolean,
@@ -224,7 +224,7 @@ function validateFlat(
  * are collected rather than thrown one at a time.
  */
 function validateFormDataBody(
-  bodySchema: z.ZodTypeAny,
+  bodySchema: AnySchema,
   rawBody: unknown,
   files: Record<string, unknown>,
   options: ValidateOptions
@@ -239,7 +239,7 @@ function validateFormDataBody(
     const value = options.coerce
       ? coerceInput(bodySchema, merged, 'query')
       : merged
-    const result = bodySchema.safeParse(value)
+    const result = safeValidate(bodySchema, value)
     if (result.success) return { data: result.data, errors }
     Object.assign(errors, formatZodIssues(result.error, 'body'))
     return { errors }
@@ -248,7 +248,7 @@ function validateFormDataBody(
   const out: Record<string, unknown> = {}
 
   for (const [key, fieldSchema] of Object.entries(shape)) {
-    const optional = fieldSchema.safeParse(undefined).success
+    const optional = safeValidate(fieldSchema, undefined).success
 
     if (isFileArraySchema(fieldSchema) || isFileSchema(fieldSchema)) {
       const provided = files[key]
@@ -271,7 +271,7 @@ function validateFormDataBody(
     const value = options.coerce
       ? coerceInput(fieldSchema, rawValue, 'query')
       : rawValue
-    const result = fieldSchema.safeParse(value)
+    const result = safeValidate(fieldSchema, value)
     if (result.success) {
       if (result.data !== undefined) out[key] = result.data
     } else {
@@ -293,14 +293,14 @@ function isEmptyBody(value: unknown): boolean {
  * `z.undefined()` or `z.object({})` — accept whichever the schema allows.
  */
 function parseWithEmptyBodyFallback(
-  schema: z.ZodTypeAny,
+  schema: AnySchema,
   value: unknown
-): z.ZodSafeParseResult<unknown> {
-  const result = schema.safeParse(value)
+): ReturnType<typeof safeValidate> {
+  const result = safeValidate(schema, value)
   if (result.success || !isEmptyBody(value)) return result
 
   for (const candidate of [undefined, {}]) {
-    const fallback = schema.safeParse(candidate)
+    const fallback = safeValidate(schema, candidate)
     if (fallback.success) return fallback
   }
   return result
@@ -315,7 +315,7 @@ function parseWithEmptyBodyFallback(
  * map is passed through without validation.
  */
 function pickHeaders(
-  schema: z.ZodTypeAny,
+  schema: AnySchema,
   rawHeaders: Record<string, unknown>
 ): { value: Record<string, string>; validated: boolean } {
   const normalized: Record<string, string> = {}

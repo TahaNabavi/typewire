@@ -9,6 +9,7 @@ import type { ClientToServerDef } from '@tahanabavi/typesocket'
 import { Observable } from 'rxjs'
 import { map } from 'rxjs/operators'
 import { formatZodIssues } from '../exceptions'
+import { safeValidate } from '../validation/validate'
 import { SOCKET_EVENT_METADATA, SOCKET_OPTIONS_METADATA } from './constants'
 import { SocketContractException } from './exceptions'
 import type { BoundSocketEvent, SocketEventOptions } from './types'
@@ -46,7 +47,7 @@ export class SocketAckInterceptor implements NestInterceptor {
         // already failed the contract, but `undefined` is also what a fire-and-
         // forget handler returns — so let the schema decide, since a contract
         // may legitimately declare `ack: z.void()`.
-        const parsed = schema.safeParse(value)
+        const parsed = safeValidate(schema, value)
         if (parsed.success) return parsed.data
 
         const errors = formatZodIssues(parsed.error)

@@ -1,12 +1,7 @@
-import type { z } from 'zod'
+import { normalizeIssuePath, type StandardSchemaV1 } from '@tahanabavi/typefetch'
 
-/**
- * A single Zod validation issue.
- *
- * Derived from `ZodError` by indexed access rather than importing a named
- * issue type, so it stays correct across Zod's internal type reshuffles.
- */
-export type SocketIssue = z.ZodError['issues'][number]
+/** A single Standard Schema validation issue. */
+export type SocketIssue = StandardSchemaV1.Issue
 
 /**
  * ErrorLike
@@ -135,7 +130,8 @@ function formatIssues(issues: SocketIssue[]): string {
   return issues
     .slice(0, 3)
     .map((i) => {
-      const at = i.path.length ? i.path.join('.') : '<root>'
+      const segments = normalizeIssuePath(i.path)
+      const at = segments.length ? segments.map(String).join('.') : '<root>'
       return `${at}: ${i.message}`
     })
     .join('; ')

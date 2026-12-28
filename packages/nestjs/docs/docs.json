@@ -8,7 +8,8 @@
       "readme": true,
       "sections": [
         "Installation",
-        "Quick start"
+        "Quick start",
+        "Standard Schema"
       ]
     },
     {

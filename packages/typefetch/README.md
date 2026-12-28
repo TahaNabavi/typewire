@@ -2,9 +2,9 @@
 
 ![TypeFetch — any wire, one client: typed contracts over REST, gRPC and GraphQL, with zero runtime dependencies](./docs/assets/typefetch-banner.png)
 
-**TypeFetch** is a strongly typed HTTP client for TypeScript projects, built around **Zod** contracts.
+**TypeFetch** is a strongly typed HTTP client for TypeScript projects, built around **Standard Schema** contracts. Zod is the documented default, and Valibot, ArkType and any other Standard Schema v1 validator work without an adapter.
 
-Define your API once with Zod schemas, then TypeFetch generates a fully typed client with request validation, response validation, middleware support, retries, mock data, response wrappers, token handling, structured request support, contract-driven API testing, CLI workflows, and report generation.
+Define your API once with schemas, then TypeFetch generates a fully typed client with request validation, response validation, middleware support, retries, mock data, response wrappers, token handling, structured request support, contract-driven API testing, CLI workflows, and report generation.
 
 ```ts
 const user = await api.user.getUser({
@@ -18,8 +18,9 @@ const user = await api.user.getUser({
 
 ## Features
 
-- End-to-end TypeScript inference from Zod schemas
-- Runtime request and response validation
+- End-to-end TypeScript inference from any Standard Schema (Zod by default)
+- Runtime request and response validation, with a vendor-neutral `ValidationError`
+- Standard Schema v1 contracts: Zod 4, Valibot, ArkType, Zod 3 via `safeParse`
 - Structured request model: `{ path, query, body, headers }`
 - Automatic path parameter injection
 - Automatic query string generation
@@ -43,11 +44,28 @@ const user = await api.user.getUser({
 - Field-level encryption middleware (optional package)
 - Backward-compatible flat request schemas
 - Contract-driven API test runner
-- Automatic test input generation from Zod schemas
+- Automatic test input generation from JSON Schema (Standard JSON Schema or Zod 4)
 - Schema, mock, live, and full API test modes
 - Markdown, HTML, and JSON test reports
 - CLI commands for project setup, endpoint listing, API testing, and release documentation (optional package)
 - Versioned release documentation under `docs/releases`
+
+---
+
+## What's New in v2.1.0
+
+**Any Standard Schema validator, not only Zod.** Contracts can now be written
+with Valibot, ArkType, Zod Mini - anything implementing Standard Schema v1 -
+and Zod 3 contracts keep working through the `safeParse` fallback. Validation
+failures throw a shared `ValidationError` (`kind: 'validation'`) built from the
+vendor's issues, so two copies of Zod can no longer misclassify a failure as
+`unknown`. GraphQL selection sets, OpenAPI generation and tester auto-input read
+Standard JSON Schema through one `jsonSchemaOf()` helper, and the tester's input
+generator walks JSON Schema instead of Zod internals.
+
+Zod remains the documented default and existing contracts behave identically.
+See [`docs/releases/v2.1.0.md`](./docs/releases/v2.1.0.md) and
+[Standard Schema](#standard-schema).
 
 ---
 
@@ -286,8 +304,9 @@ Or with pnpm:
 pnpm add @tahanabavi/typefetch zod
 ```
 
-`zod` is the only peer dependency. The core itself has **zero runtime
-dependencies**.
+`zod` is the documented default and remains the only peer dependency in v2.x.
+Contracts from any Standard Schema vendor work; the core itself has **zero
+runtime dependencies**.
 
 ### Optional packages
 
@@ -402,6 +421,80 @@ await api.user.createUser({
   },
 })
 ```
+
+---
+
+## Standard Schema
+
+Contracts accept any [Standard Schema v1](https://standardschema.dev) validator:
+Zod 4, Valibot, ArkType, Zod Mini, or a hand-written object carrying
+`~standard.validate`. Zod remains the documented default and the examples in
+this README still use it, but nothing in validation is Zod-specific:
+
+```ts
+import * as v from 'valibot' // or arktype, zod, ...
+
+const contracts = {
+  user: {
+    getUser: {
+      method: 'GET',
+      path: '/users/:id',
+      request: v.object({ path: v.object({ id: v.string() }) }),
+      response: v.object({ id: v.string(), name: v.string() }),
+    },
+  },
+}
+```
+
+Resolution order inside `validate()`:
+
+1. `schema['~standard'].validate` - Standard Schema v1.
+2. `schema.safeParse` - Zod 3 and other Zod-shaped schemas.
+3. Otherwise the client throws at `client.init()`, naming the endpoint, rather
+   than failing on the first request.
+
+Validation failures throw `ValidationError` with `kind: 'validation'`, the
+vendor's `issues`, and the schema's `vendor` name. The client converts that into
+a `RichError` with `code: 'VALIDATION_ERROR'` and `errors` grouped by the first
+issue-path segment, regardless of which vendor produced the issues. Issue paths
+may use plain keys or `{ key }` segments; both normalize to the same shape.
+
+`~standard.validate` may return a promise. TypeFetch's call sites are
+synchronous, so `validate()` detects a thenable and throws a clear
+"validates asynchronously" error instead of returning the promise as parsed
+data. Call `validateAsync()` directly for schemas that genuinely need async
+validation.
+
+Shape-reading features - GraphQL selection sets, OpenAPI generation and the
+tester's auto-input - go through `jsonSchemaOf(schema, target, io, options)`:
+
+1. `schema['~standard'].jsonSchema` - Standard JSON Schema v1.
+2. A direct `schema.toJSONSchema()` method when present.
+3. Zod 4's `toJSONSchema()`, loaded without a static import, for Zod 4.0/4.1.
+4. Otherwise an error naming the vendor and the escape hatch: `document` for
+   GraphQL, an explicit `input` for the tester.
+
+```ts
+import {
+  jsonSchemaOf,
+  validate,
+  ValidationError,
+} from '@tahanabavi/typefetch'
+
+const parsed = validate(schema, input)
+const json = jsonSchemaOf(schema, 'draft-2020-12', 'input')
+```
+
+The module also exports `validateAsync`, `AnySchema`, `StandardSchemaV1`,
+`StandardJSONSchemaV1`, `InferSchemaInput`, `InferSchemaOutput`,
+`validationIssuesOf`, `normalizeIssuePath`, `formatIssuePath` and
+`fieldErrorsFromIssues`.
+
+> **Still Zod at the edges in v2.x.** The Zod schema helpers (`zBlob`, `zFile`,
+> `makeRequestSchema`, ...) remain on the root entry until the v3 `/zod`
+> subpath; `zod` remains the only peer dependency; and the NestJS package's
+> request-shape detection and wire coercion still inspect Zod internals. See
+> [Backend (NestJS)](#backend-nestjs).
 
 ---
 
@@ -1197,7 +1290,7 @@ reports its 404 as JSON.
 
 ## Typed Error Responses
 
-An endpoint declares its **success** (`2xx`) body via `response`. You can optionally declare the body of **error** responses with an `errors` map keyed by HTTP status code. Each value is a plain Zod schema.
+An endpoint declares its **success** (`2xx`) body via `response`. You can optionally declare the body of **error** responses with an `errors` map keyed by HTTP status code. Each value is a schema (any Standard Schema; Zod by default).
 
 ```ts
 createUser: {
@@ -1331,7 +1424,7 @@ const pdf = await api.report.downloadPdf({ path: { id: '42' } })
 
 | `responseType`  | Resolves to                             | Schema helper    |
 | --------------- | --------------------------------------- | ---------------- |
-| `"json"`        | parsed JSON _(default)_                 | any Zod schema   |
+| `"json"`        | parsed JSON _(default)_                 | any schema       |
 | `"text"`        | `string`                                | `z.string()`     |
 | `"blob"`        | `Blob`                                  | `zBlob()`        |
 | `"arrayBuffer"` | `ArrayBuffer`                           | `zArrayBuffer()` |
@@ -1350,7 +1443,8 @@ Write `response: zBlob()`, not `response: z.instanceof(Blob)`. The latter reads
 the global when the module is _evaluated_, so merely importing a contract that
 uses it throws a `ReferenceError` anywhere `Blob` is absent — older Node, and any
 server-side render that loads your shared contract file. Every helper here defers
-that lookup into the validator, so the schema is always constructible.
+that lookup into the validator, so the schema is always constructible. These
+helpers construct Zod schemas; they stay on the root entry until v3.
 
 ### Downloading a file
 
@@ -1865,8 +1959,8 @@ type Override = {
   mock?: unknown | ((input: unknown) => unknown) // force mock, bypass network
   error?: { status?: number; code?: string; message?: string; body?: unknown } // simulate failure
   latencyMs?: number // inject latency
-  request?: z.ZodTypeAny // swap request schema at runtime
-  response?: z.ZodTypeAny // swap response schema at runtime
+  request?: AnySchema // swap request schema at runtime
+  response?: AnySchema // swap response schema at runtime
 }
 ```
 
@@ -1884,7 +1978,7 @@ Fields are independent and compose. Full details in
 
 ## Type Inference
 
-TypeFetch infers endpoint input and output types automatically from Zod schemas.
+TypeFetch infers endpoint input and output types automatically from the contract schemas - Zod, Valibot, ArkType, or any Standard Schema v1 validator.
 
 ```ts
 const user = await api.user.getUser({
@@ -1903,7 +1997,7 @@ const user = await api.user.getUser({
 }
 ```
 
-Invalid input fails at compile time when possible and at runtime through Zod validation.
+Invalid input fails at compile time when possible and at runtime through `validate()`. Validation failures normalize to `RichError` with `kind: 'validation'`, `code: 'VALIDATION_ERROR'`, and `errors` grouped by the first issue-path segment.
 
 ---
 
@@ -1995,7 +2089,7 @@ Recommended test coverage:
 
 ## Backend (NestJS)
 
-The official companion package [`@tahanabavi/typefetch-nestjs`](https://github.com/tahanabavi/typefetch-nestjs) lets you import the **same** `contracts` object on a NestJS backend to bind routes and validate request input and response output against each contract's Zod `request`/`response` schemas. One contract, end-to-end type-and-runtime safety — the route can't drift from the client.
+The official companion package [`@tahanabavi/typefetch-nestjs`](https://github.com/tahanabavi/typefetch-nestjs) lets you import the **same** `contracts` object on a NestJS backend to bind routes and validate request input and response output against each contract's `request`/`response` schemas (any Standard Schema; Zod remains the default). One contract, end-to-end type-and-runtime safety — the route can't drift from the client.
 
 Compatible with TypeFetch `>= 1.6.0`.
 
@@ -2074,6 +2168,7 @@ docs/
     v1.8.0.md
     v1.9.0.md
     v2.0.0.md
+    v2.1.0.md
 ```
 
 The v2.0.0 document carries the full migration table for pluggable transports and
@@ -2082,8 +2177,9 @@ the package split — read it before upgrading.
 ## Notes
 
 - Always call `client.init()` before using `client.modules`.
-- All request inputs are validated with Zod.
-- All successful responses are validated with Zod.
+- All request inputs are validated with the contract's Standard Schema.
+- All successful responses are validated with the contract's Standard Schema.
+- Zod is the documented default and remains the only peer dependency in v2.x.
 - Structured request schemas are recommended for new APIs.
 - Flat request schemas are still supported for backward compatibility.
 - `GET` requests do not send a body.

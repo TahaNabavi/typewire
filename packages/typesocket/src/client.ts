@@ -1,5 +1,11 @@
 import { io, Socket } from 'socket.io-client'
-import type { z } from 'zod'
+import {
+  validate,
+  validationIssuesOf,
+  type AnySchema,
+  type InferSchemaOutput,
+  type StandardSchemaV1,
+} from '@tahanabavi/typefetch'
 
 import {
   isClientToServer,
@@ -576,12 +582,15 @@ export class SocketClient<C extends SocketContracts> {
     if (result) payload = result.payload
 
     const schema = override?.request ?? def.request
-    const parsed = schema.safeParse(payload)
-    if (!parsed.success) {
+    let data: unknown
+    try {
+      data = validate(schema, payload)
+    } catch (error) {
+      if (!validationIssuesOf(error)) throw error
       throw new SocketValidationError({
         eventId,
         phase: 'request',
-        issues: parsed.error.issues,
+        issues: issuesOf(error),
         received: payload,
       })
     }
@@ -591,13 +600,13 @@ export class SocketClient<C extends SocketContracts> {
       frameId,
       eventId,
       event,
-      payload: parsed.data,
+      payload: data,
       ts: Date.now(),
       queued,
       expectsAck: Boolean(def.ack),
     })
 
-    return { send: true, frameId, payload: parsed.data, override }
+    return { send: true, frameId, payload: data, override }
   }
 
   /** Fire-and-forget emit for events with no declared `ack`. */
@@ -669,12 +678,18 @@ export class SocketClient<C extends SocketContracts> {
       const ackSchema = prepared.override?.response ?? def.ack!
 
       const settle = (raw: unknown, fromMock: boolean) => {
-        const parsed = ackSchema.safeParse(raw)
-        if (!parsed.success) {
+        let data: unknown
+        try {
+          data = validate(ackSchema, raw)
+        } catch (validationError) {
+          if (!validationIssuesOf(validationError)) {
+            reject(validationError)
+            return
+          }
           const error = new SocketValidationError({
             eventId,
             phase: 'ack',
-            issues: parsed.error.issues,
+            issues: issuesOf(validationError),
             received: raw,
           })
           this.publish({
@@ -692,12 +707,12 @@ export class SocketClient<C extends SocketContracts> {
           type: 'ack',
           frameId: prepared.frameId,
           eventId,
-          data: parsed.data,
+          data: data,
           durationMs: Date.now() - startedAt,
           fromMock,
         })
-        this.log('🟣 ack', eventId, parsed.data)
-        resolve(parsed.data)
+        this.log('🟣 ack', eventId, data)
+        resolve(data)
       }
 
       // An override may answer locally, never touching the network.
@@ -919,13 +934,26 @@ export class SocketClient<C extends SocketContracts> {
 
       const deliver = () => {
         const schema = override?.response ?? def.payload
-        const parsed = schema.safeParse(payload)
-
-        if (!parsed.success) {
+        let data: unknown
+        try {
+          data = validate(schema, payload)
+        } catch (validationError) {
+          // A schema that is unsupported or async is a configuration error, not
+          // a bad frame; keep its message visible instead of an empty issue list.
+          const issues = validationIssuesOf(validationError)
           const error = new SocketValidationError({
             eventId,
             phase: 'payload',
-            issues: parsed.error.issues,
+            issues: issues
+              ? [...issues]
+              : [
+                  {
+                    message:
+                      validationError instanceof Error
+                        ? validationError.message
+                        : String(validationError),
+                  },
+                ],
             received: payload,
           })
           this.publish({
@@ -945,11 +973,11 @@ export class SocketClient<C extends SocketContracts> {
           frameId,
           eventId,
           event,
-          payload: parsed.data,
+          payload: data,
           ts: Date.now(),
           injected: Boolean(override && 'payload' in override),
         })
-        this.log('🟣 on', eventId, parsed.data)
+        this.log('🟣 on', eventId, data)
 
         const set = this.handlers.get(event)
         if (!set?.size) return
@@ -958,7 +986,7 @@ export class SocketClient<C extends SocketContracts> {
           // `once` is consumed only on a *valid* payload, so an invalid frame
           // can't silently burn a one-shot subscription.
           if (entry.once) set.delete(entry)
-          this.safely(() => entry.fn(parsed.data), `handler for ${eventId}`)
+          this.safely(() => entry.fn(data), `handler for ${eventId}`)
         }
       }
 
@@ -1138,13 +1166,17 @@ function abortError(eventId: string): SocketError {
 }
 
 /** Infers the payload/request type of a contract event. */
-export type InferInput<E> = E extends { request: infer R extends z.ZodTypeAny }
-  ? z.infer<R>
-  : E extends { payload: infer P extends z.ZodTypeAny }
-    ? z.infer<P>
+export type InferInput<E> = E extends { request: infer R extends AnySchema }
+  ? InferSchemaOutput<R>
+  : E extends { payload: infer P extends AnySchema }
+    ? InferSchemaOutput<P>
     : never
 
 /** Infers the acknowledgement type of a contract event, or `never`. */
-export type InferAck<E> = E extends { ack: infer A extends z.ZodTypeAny }
-  ? z.infer<A>
+export type InferAck<E> = E extends { ack: infer A extends AnySchema }
+  ? InferSchemaOutput<A>
   : never
+
+function issuesOf(error: unknown): StandardSchemaV1.Issue[] {
+  return [...(validationIssuesOf(error) ?? [])]
+}

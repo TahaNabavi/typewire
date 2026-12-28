@@ -1,6 +1,6 @@
 {
   "name": "@tahanabavi/typesocket",
-  "description": "Contract-driven, type-safe Socket.IO client — one Zod contract validated in both directions, with acks, middleware, queueing and a devtools instrumentation seam.",
+  "description": "Contract-driven, type-safe Socket.IO client — one Standard Schema contract validated in both directions, with acks, middleware, queueing and a devtools instrumentation seam.",
   "version": "2.3.0",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
@@ -45,7 +45,8 @@
   ],
   "peerDependencies": {
     "socket.io-client": "^4.8.1",
-    "zod": "^4.1.5"
+    "zod": "^4.1.5",
+    "@tahanabavi/typefetch": "^2.0.0"
   },
   "devDependencies": {
     "tsup": "^8.5.0",
@@ -53,6 +54,7 @@
     "socket.io-client": "^4.8.1",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.2",
-    "zod": "^4.1.5"
+    "zod": "^4.1.5",
+    "@tahanabavi/typefetch": "workspace:*"
   }
 }

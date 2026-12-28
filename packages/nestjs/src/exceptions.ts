@@ -2,31 +2,45 @@ import {
   BadRequestException,
   InternalServerErrorException,
 } from '@nestjs/common'
-import type { z } from 'zod'
+import {
+  normalizeIssuePath,
+  validationIssuesOf,
+  type StandardSchemaV1,
+} from '@tahanabavi/typefetch'
 
 /**
- * Flatten a ZodError into `{ "part.field.path": ["message", ...] }`.
+ * Flatten validation issues into `{ "part.field.path": ["message", ...] }`.
  *
  * The shape intentionally matches the `errors` field the typefetch client's
  * `RichError` picks up from error response bodies, so backend validation
- * failures surface on the frontend as first-class `RichError.errors`.
+ * failures surface on the frontend as first-class `RichError.errors`. Accepts
+ * a `ValidationError` or a structural ZodError; issue paths may use either
+ * plain keys or `{ key }` segments.
  */
 export function formatZodIssues(
-  error: z.ZodError,
+  error: unknown,
   prefix?: string
 ): Record<string, string[]> {
   const errors: Record<string, string[]> = {}
+  const issues = issuesOf(error)
 
-  for (const issue of error.issues) {
+  for (const issue of issues) {
     const segments = [
       ...(prefix ? [prefix] : []),
-      ...issue.path.map((p) => String(p)),
+      ...normalizeIssuePath(issue.path).map((p) => String(p)),
     ]
     const key = segments.length > 0 ? segments.join('.') : '_root'
     ;(errors[key] ??= []).push(issue.message)
   }
 
   return errors
+}
+
+function issuesOf(error: unknown): ReadonlyArray<StandardSchemaV1.Issue> {
+  const issues = validationIssuesOf(error)
+  if (issues) return issues
+  const candidate = (error as { issues?: unknown } | null)?.issues
+  return Array.isArray(candidate) ? candidate : []
 }
 
 /**

@@ -1,4 +1,8 @@
-import type { z } from 'zod'
+import {
+  validate,
+  validationIssuesOf,
+  type AnySchema,
+} from '@tahanabavi/typefetch'
 import { getDef, getDefType, isRecord } from './zod-utils'
 
 /**
@@ -22,7 +26,7 @@ export type CoercionMode = 'query' | 'json'
  * returned as-is and Zod reports the real validation error.
  */
 export function coerceInput(
-  schema: z.ZodTypeAny,
+  schema: AnySchema,
   value: unknown,
   mode: CoercionMode
 ): unknown {
@@ -34,7 +38,7 @@ export function coerceInput(
 }
 
 function coerce(
-  schema: z.ZodTypeAny,
+  schema: AnySchema,
   value: unknown,
   mode: CoercionMode
 ): unknown {
@@ -67,8 +71,14 @@ function coerce(
     case 'union': {
       for (const option of def.options ?? []) {
         const coerced = coerce(option, value, mode)
-        if ((option as z.ZodTypeAny).safeParse(coerced).success) {
+        try {
+          validate(option, coerced)
           return coerced
+        } catch (error) {
+          // A validation failure means this branch did not match; an
+          // unsupported or async schema is a configuration error, so let it
+          // propagate instead of silently trying the next branch.
+          if (!validationIssuesOf(error)) throw error
         }
       }
       return value
@@ -83,7 +93,7 @@ function coerce(
     }
 
     case 'tuple': {
-      const items: z.ZodTypeAny[] = def.items ?? []
+      const items: AnySchema[] = def.items ?? []
       const arr = Array.isArray(value) ? value : [value]
       return arr.map((item, i) =>
         items[i] ? coerce(items[i], item, mode) : item
@@ -102,7 +112,7 @@ function coerce(
       if (!isRecord(obj)) return value
 
       const rawShape = (schema as any).shape ?? def.shape
-      const shape: Record<string, z.ZodTypeAny> =
+      const shape: Record<string, AnySchema> =
         typeof rawShape === 'function' ? rawShape() : rawShape
       const out: Record<string, unknown> = { ...obj }
       for (const [key, child] of Object.entries(shape ?? {})) {

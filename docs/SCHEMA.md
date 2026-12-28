@@ -6,7 +6,7 @@ about a day of work, and the reason to do it is not fashion — a schema library
 the single hardest dependency to change in a codebase, so "rewrite your schemas
 first" is where evaluation stops.
 
-**Status: design, not implementation.** Roadmap row 11 in [`ROADMAP.md`](./ROADMAP.md).
+**Status: S1–S4 implemented in the 2.1.0 family; S5 deferred to typefetch v3.** Roadmap row 11 in [`ROADMAP.md`](./ROADMAP.md).
 
 ---
 

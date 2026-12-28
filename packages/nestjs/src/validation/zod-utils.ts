@@ -1,4 +1,4 @@
-import type { z } from 'zod'
+import type { AnySchema } from '@tahanabavi/typefetch'
 
 /**
  * Internal-def access that works for Zod v4 (`schema._zod.def`, the primary
@@ -43,7 +43,7 @@ const WRAPPER_TYPES = new Set([
 ])
 
 /** Unwrap one wrapper level; returns undefined when `schema` is not a wrapper. */
-export function unwrapOnce(schema: z.ZodTypeAny): z.ZodTypeAny | undefined {
+export function unwrapOnce(schema: AnySchema): AnySchema | undefined {
   const type = getDefType(schema)
   const def = getDef(schema)
   if (!type || !def) return undefined
@@ -59,7 +59,7 @@ export function unwrapOnce(schema: z.ZodTypeAny): z.ZodTypeAny | undefined {
 }
 
 /** Fully unwrap optional/nullable/default/pipe/lazy/... down to the core schema. */
-export function unwrapSchema(schema: z.ZodTypeAny): z.ZodTypeAny {
+export function unwrapSchema(schema: AnySchema): AnySchema {
   let current = schema
   for (let i = 0; i < 20; i++) {
     const inner = unwrapOnce(current)
@@ -75,8 +75,8 @@ export function unwrapSchema(schema: z.ZodTypeAny): z.ZodTypeAny {
  * both v3 and v4.
  */
 export function getObjectShape(
-  schema: z.ZodTypeAny
-): Record<string, z.ZodTypeAny> | undefined {
+  schema: AnySchema
+): Record<string, AnySchema> | undefined {
   const unwrapped = unwrapSchema(schema)
   if (getDefType(unwrapped) !== 'object') return undefined
   const shape = (unwrapped as any).shape
@@ -97,7 +97,7 @@ const REQUEST_PART_KEYS = new Set([
   'header',
 ])
 
-export function isStructuredRequestSchema(schema: z.ZodTypeAny): boolean {
+export function isStructuredRequestSchema(schema: AnySchema): boolean {
   const shape = getObjectShape(schema)
   if (!shape) return false
 
@@ -118,13 +118,13 @@ export function isRecord(value: unknown): value is Record<string, any> {
  * so these fields are detected and their value (a Multer file) is passed
  * through instead of validated against the browser type.
  */
-export function isFileSchema(schema: z.ZodTypeAny): boolean {
+export function isFileSchema(schema: AnySchema): boolean {
   const type = getDefType(unwrapSchema(schema))
   return type === 'custom' || type === 'file'
 }
 
 /** A schema that models one-or-many uploaded files (`z.array(z.instanceof(File))`). */
-export function isFileArraySchema(schema: z.ZodTypeAny): boolean {
+export function isFileArraySchema(schema: AnySchema): boolean {
   const unwrapped = unwrapSchema(schema)
   if (getDefType(unwrapped) !== 'array') return false
   const def = getDef(unwrapped)

@@ -3,12 +3,13 @@
 ![TypeSocket — typed frames both ways: direction, request and ack declared once on the contract](./docs/assets/typesocket-banner.png)
 
 [![npm](https://img.shields.io/npm/v/%40tahanabavi%2Ftypesocket?color=8b5cf6)](https://www.npmjs.com/package/@tahanabavi/typesocket)
-[![Zod](https://img.shields.io/badge/contracts-Zod%204-3e67b1?logo=zod&logoColor=white)](https://zod.dev)
+[![Standard Schema](https://img.shields.io/badge/contracts-Standard%20Schema-8b5cf6)](https://standardschema.dev)
 [![license](https://img.shields.io/badge/license-MIT-22d3ee)](./LICENSE)
 
-**Contract-driven Socket.IO for TypeScript.** Declare each event once — with its
-direction and its Zod schemas — and the client generates itself. Every frame is
-validated on the way out _and_ on the way in, acknowledgements included.
+**Contract-driven Socket.IO for TypeScript.** Declare each event once - with its
+direction and its Standard Schema contracts (Zod is the default) - and the
+client generates itself. Every frame is validated on the way out _and_ on the
+way in, acknowledgements included.
 
 Part of [TypeWire](https://github.com/TahaNabavi/typewire), so it shares
 `typefetch`'s `"module.event"` identifier scheme and its `instrument()` seam:
@@ -20,6 +21,7 @@ HTTP and WebSocket traffic land in one devtools timeline with no adapter glue.
 
 - [Install](#install)
 - [Quick start](#quick-start)
+- [Standard Schema](#standard-schema)
 - [Why direction belongs in the contract](#why-direction-belongs-in-the-contract)
 - [Emitting](#emitting)
 - [Permissions](#permissions)
@@ -38,11 +40,13 @@ HTTP and WebSocket traffic land in one devtools timeline with no adapter glue.
 ## Install
 
 ```bash
-npm install @tahanabavi/typesocket zod socket.io-client
+npm install @tahanabavi/typesocket @tahanabavi/typefetch zod socket.io-client
 ```
 
-`zod` and `socket.io-client` are **peer dependencies** — schemas only compare
-correctly when every package shares one `zod` instance.
+`zod`, `socket.io-client` and `@tahanabavi/typefetch` are **peer dependencies**.
+Zod remains the default validator and must resolve to one shared instance per
+provider; `@tahanabavi/typefetch` supplies the shared `validate()` and
+`ValidationError` used for every Standard Schema vendor.
 
 ---
 
@@ -101,6 +105,43 @@ off() // unsubscribe
 
 Whether an emit returns `Promise<Ack>` or `void` is decided by the contract:
 declare `ack` and awaiting is meaningful, omit it and the return type is `void`.
+
+---
+
+## Standard Schema
+
+Event `request`, `ack` and `payload` schemas accept any
+[Standard Schema v1](https://standardschema.dev) validator: Zod 4, Valibot,
+ArkType, Zod Mini, or a hand-written object carrying `~standard.validate`. Zod
+remains the documented default and the examples here still use it, but
+validation is not tied to it:
+
+```ts
+import * as v from 'valibot' // or arktype, zod, ...
+
+const wsContracts = defineSocketContracts({
+  chat: {
+    sendMessage: {
+      direction: 'client->server',
+      request: v.object({ roomId: v.string(), text: v.string() }),
+      ack: v.object({ id: v.string() }),
+    },
+  },
+})
+```
+
+The client uses `@tahanabavi/typefetch`'s shared `validate()` helper:
+
+1. `~standard.validate` - Standard Schema v1.
+2. `safeParse` - Zod 3 and other Zod-shaped schemas.
+3. Neither: construction throws, naming the event and the `request`, `ack` or
+   `payload` field with the unsupported schema. `validateSocketContracts()`
+   reports the same problem as a contract-level message.
+
+`SocketValidationError.issues` is a list of Standard Schema issues. Issue paths
+may be plain keys or `{ key }` segments; formatting normalizes both. A schema
+whose validation returns a promise throws a clear "validates asynchronously"
+error rather than resolving a promise as if it were validated data.
 
 ---
 
@@ -245,7 +286,7 @@ Every error extends `SocketError` and carries a stable `code` plus the
 
 | Class                     | Code                       | Raised when                                                                                              |
 | ------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `SocketValidationError`   | `ERR_SOCKET_VALIDATION`    | A frame fails its schema. `phase` is `"request"`, `"ack"` or `"payload"`; `issues` holds the Zod issues. |
+| `SocketValidationError`   | `ERR_SOCKET_VALIDATION`    | A frame fails its schema. `phase` is `"request"`, `"ack"` or `"payload"`; `issues` holds Standard Schema issues. |
 | `SocketAckTimeoutError`   | `ERR_SOCKET_ACK_TIMEOUT`   | No acknowledgement arrived in time.                                                                      |
 | `SocketNotConnectedError` | `ERR_SOCKET_NOT_CONNECTED` | An emit was attempted with no live connection.                                                           |
 | `SocketWaitTimeoutError`  | `ERR_SOCKET_WAIT_TIMEOUT`  | `.wait()` expired.                                                                                       |
@@ -501,6 +542,7 @@ const wsContracts = defineSocketContracts({
 | ------------------------------------------------------ | --------------------------------------------------------------------------- |
 | [`examples/basic`](../../examples/basic)               | typesocket in four files — contract, server, client, run.                   |
 | [`examples/chat`](../../examples/chat)                 | Multi-room chat with presence, typing and a live frame inspector.           |
+| [`docs/releases/v2.4.0.md`](./docs/releases/v2.4.0.md) | Any Standard Schema vendor for event contracts; shared peer validation.     |
 | [`docs/releases/v2.3.0.md`](./docs/releases/v2.3.0.md) | One Socket.IO connection per browser with `leaderOnly`.                     |
 | [`docs/releases/v2.1.0.md`](./docs/releases/v2.1.0.md) | Contract-linked permissions on `client->server` events.                     |
 | [`docs/releases/v2.0.0.md`](./docs/releases/v2.0.0.md) | The full 2.0 release note, with rationale and the complete migration table. |

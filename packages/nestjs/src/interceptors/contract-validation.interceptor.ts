@@ -36,6 +36,7 @@ import type {
 } from '../types'
 import { describeContractRoute, isHttpEndpoint } from '../transport'
 import { validateRequest } from '../validation/request-validator'
+import { safeValidate } from '../validation/validate'
 
 /**
  * Validates the request against the contract's `request` schema before the
@@ -147,7 +148,7 @@ export class ContractValidationInterceptor implements NestInterceptor {
     const checkable = !isHttpEndpoint(endpoint) || validatesResponse(endpoint)
 
     if (options.validateResponse && checkable) {
-      const parsed = endpoint.response.safeParse(data)
+      const parsed = safeValidate(endpoint.response, data)
       if (!parsed.success) {
         const errors = formatZodIssues(parsed.error)
         this.logger.error(

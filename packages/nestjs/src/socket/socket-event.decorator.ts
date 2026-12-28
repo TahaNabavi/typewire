@@ -8,6 +8,7 @@ import {
 import { SubscribeMessage } from '@nestjs/websockets'
 import type { ClientToServerDef } from '@tahanabavi/typesocket'
 import { formatZodIssues } from '../exceptions'
+import { safeValidate } from '../validation/validate'
 import { SOCKET_EVENT_METADATA, SOCKET_OPTIONS_METADATA } from './constants'
 import { SocketContractException } from './exceptions'
 import { SocketAckInterceptor } from './ack.interceptor'
@@ -75,7 +76,7 @@ export const SocketPayload = createParamDecorator(
     const data = ctx.switchToWs().getData()
     if (!bound) return data
 
-    const parsed = bound.def.request.safeParse(data)
+    const parsed = safeValidate(bound.def.request, data)
     if (parsed.success) return parsed.data
 
     throw new SocketContractException(

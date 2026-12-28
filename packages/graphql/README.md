@@ -1,6 +1,6 @@
 # @tahanabavi/typefetch-graphql
 
-![@tahanabavi/typefetch-graphql — GraphQL without codegen: the selection set is generated from your Zod response schema](./docs/assets/typefetch-graphql-banner.png)
+![@tahanabavi/typefetch-graphql — GraphQL without codegen: the selection set is generated from your response schema](./docs/assets/typefetch-graphql-banner.png)
 
 GraphQL as a **transport** for [`@tahanabavi/typefetch`](../typefetch) contracts —
 so a GraphQL route lives in the same contract file, behind the same client, as
@@ -12,9 +12,10 @@ pnpm add @tahanabavi/typefetch-graphql
 
 ## Why this and not a GraphQL client
 
-**The selection set is generated from your Zod response schema.** No codegen
-step, no document to keep in sync, and no way for the shape that requests the
-data to drift from the shape that validates it.
+**The selection set is generated from your response schema.** Zod is the
+documented default, and any Standard Schema vendor that implements Standard JSON
+Schema works too. No codegen step, no document to keep in sync, and no way for
+the shape that requests the data to drift from the shape that validates it.
 
 ```ts
 getUser: {
@@ -68,6 +69,35 @@ Installing the package is what makes `transport: "graphql"` compile — it augme
 typefetch's `TransportRegistry`. Registering it explicitly is what keeps a
 REST-only bundle from paying for it.
 
+## Standard Schema
+
+Request and response schemas can be any
+[Standard Schema v1](https://standardschema.dev) validator: Zod 4, Valibot,
+ArkType, Zod Mini, or a custom object. Selection-set generation reads
+`jsonSchemaOf()` from typefetch — Standard JSON Schema first, a direct
+`toJSONSchema()` second, then Zod 4's converter — so a Valibot response schema
+generates the same operation document as a Zod one:
+
+```ts
+import * as v from 'valibot' // or arktype, zod, ...
+
+getUser: {
+  transport: "graphql",
+  operation: "query",
+  root: "user",
+  request: v.object({ id: v.string() }),
+  response: v.object({ id: v.string(), name: v.string() }),
+  variableTypes: { id: "ID!" },
+}
+```
+
+If the schema vendor does not implement Standard JSON Schema (and is not
+Zod 4), `client.init()` throws a `DocumentGenerationError` naming the vendor and
+pointing at `document`. Validation of requests, responses and typed error bodies
+uses the same `validate()` helper as every other transport, including Zod 3's
+`safeParse` fallback. Zod remains the documented default and peer dependency.
+See [`docs/releases/v0.2.0.md`](./docs/releases/v0.2.0.md).
+
 ## Endpoint fields
 
 | Field           | Required | Meaning                                                                                                                                  |
@@ -76,7 +106,7 @@ REST-only bundle from paying for it.
 | `root`          | —        | The single field to unwrap, so `response` describes `data.user` rather than `data`. Also the field the variables attach to as arguments. |
 | `document`      | —        | A hand-written operation. Omit it to have one generated.                                                                                 |
 | `operationName` | —        | Defaults to the endpoint id in PascalCase (`user.get` → `UserGet`).                                                                      |
-| `variableTypes` | —        | GraphQL types for variables the Zod type cannot name — `{ id: "ID!" }`.                                                                  |
+| `variableTypes` | —        | GraphQL types for variables the schema type cannot name — `{ id: "ID!" }`.                                                              |
 | `errorPolicy`   | —        | `"none"` (default) or `"all"`. See below.                                                                                                |
 
 Everything transport-independent — `auth`, `permission`, `errors`, `mockData`,
@@ -88,12 +118,12 @@ Inferred from the request schema: `z.string()` → `String!`, `z.number().int()`
 `Int!`, `z.number()` → `Float!`, `z.boolean()` → `Boolean!`, `z.array(z.string())`
 → `[String!]!`, and `.optional()` drops the `!`.
 
-Two cases need naming by hand, because nothing in the Zod type could say
+Two cases need naming by hand, because nothing in the schema type could say
 otherwise:
 
 - **`ID`** — `z.string()` generates `String!`, which a server expecting `ID!`
   rejects. Write `variableTypes: { id: "ID!" }`.
-- **Input objects** — a Zod object cannot name a GraphQL input type. Write
+- **Input objects** — a schema object cannot name a GraphQL input type. Write
   `variableTypes: { input: "CreateUserInput!" }`.
 
 ## What the generator refuses

@@ -4,6 +4,7 @@ import {
   ContractResponseViolationException,
   formatZodIssues,
 } from '../exceptions'
+import { safeValidate } from '../validation/validate'
 import type { TypeFetchModuleOptions } from '../types'
 import { validateRequest } from '../validation/request-validator'
 import { GRAPHQL_MODULE_OPTIONS } from './constants'
@@ -162,7 +163,7 @@ export class ContractGraphQLDispatcher {
 
     if (!validate.validateResponse) return result
 
-    const parsed = operation.endpoint.response.safeParse(result)
+    const parsed = safeValidate(operation.endpoint.response, result)
     if (!parsed.success) {
       const errors = formatZodIssues(parsed.error)
       this.logger.error(

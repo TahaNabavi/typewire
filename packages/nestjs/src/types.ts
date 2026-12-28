@@ -1,5 +1,7 @@
-import type { AnyEndpointDefZ } from '@tahanabavi/typefetch'
-import type { z } from 'zod'
+import type {
+  AnyEndpointDefZ,
+  InferSchemaOutput,
+} from '@tahanabavi/typefetch'
 import type { BackendEncryptionOptions } from './encryption/types'
 
 /**
@@ -15,13 +17,17 @@ import type { BackendEncryptionOptions } from './encryption/types'
  * type Input = InferRequest<typeof contracts.user.getUser>;
  * // { path?: { id: string }, query?: ..., body: ..., headers?: ... }
  */
-export type InferRequest<E extends AnyEndpointDefZ> = z.infer<E['request']>
+export type InferRequest<E extends AnyEndpointDefZ> = InferSchemaOutput<
+  E['request']
+>
 
 /**
  * Infer the response type of a contract endpoint — the exact type the
  * handler must return so the frontend receives what the contract promises.
  */
-export type InferResponse<E extends AnyEndpointDefZ> = z.infer<E['response']>
+export type InferResponse<E extends AnyEndpointDefZ> = InferSchemaOutput<
+  E['response']
+>
 
 /**
  * Signature a controller handler must satisfy for a given endpoint.

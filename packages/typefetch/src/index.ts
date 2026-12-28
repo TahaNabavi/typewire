@@ -1,4 +1,5 @@
 export * from './types'
+export * from './standard-schema'
 export * from './errors'
 export * from './client'
 export * from './schemas'

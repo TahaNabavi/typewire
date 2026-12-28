@@ -1,20 +1,32 @@
-import { z } from 'zod'
-import type { AutoInputOptions, SchemaLike } from './types'
+import { jsonSchemaOf, type AnySchema } from '../../standard-schema'
+import type { AutoInputOptions } from './types'
 
 const DEFAULT_MAX_DEPTH = 5
 
+/**
+ * Generate a request payload from a schema's JSON Schema shape.
+ *
+ * This reads Standard JSON Schema, not any one library's internals: a zod,
+ * Valibot or ArkType request schema walks the same tree, and a schema that
+ * cannot be represented throws the vendor-named introspection error so the
+ * caller can supply an explicit `input` instead.
+ */
 export function generateInput(
-  schema: z.ZodTypeAny,
+  schema: AnySchema,
   options: AutoInputOptions = {}
 ): unknown {
-  return generateValue(schema as SchemaLike, options, [], 0)
+  const jsonSchema = jsonSchemaOf(schema, 'draft-2020-12', 'input', {
+    libraryOptions: { unrepresentable: 'any' },
+  })
+  return generateValue(jsonSchema, options, [], 0, jsonSchema)
 }
 
 function generateValue(
-  schema: SchemaLike,
+  schema: unknown,
   options: AutoInputOptions,
   path: string[],
-  depth: number
+  depth: number,
+  root: unknown
 ): unknown {
   const override = resolveOverride(options, path)
   if (override.exists) return override.value
@@ -22,159 +34,100 @@ function generateValue(
   const maxDepth = options.maxDepth ?? DEFAULT_MAX_DEPTH
   if (depth > maxDepth) return null
 
-  const kind = getKind(schema)
-  const def = getDef(schema)
+  const node = resolveSchema(schema, root)
+  if (node === true) return guessByPath(path, options)
+  if (node === false) return failNever(path)
+  if (!isObject(node)) return guessByPath(path, options)
 
-  switch (kind) {
-    case 'optional':
-      if (options.includeOptional === false) return undefined
-      return generateValue(getInnerType(schema, def), options, path, depth + 1)
-
-    case 'nullable':
-      return generateValue(getInnerType(schema, def), options, path, depth + 1)
-
-    case 'default':
-      return (
-        getDefaultValue(def) ??
-        generateValue(getInnerType(schema, def), options, path, depth + 1)
-      )
-
-    case 'catch':
-    case 'readonly':
-    case 'branded':
-    case 'promise':
-      return generateValue(getInnerType(schema, def), options, path, depth + 1)
-
-    case 'effects':
-    case 'pipeline':
-    case 'pipe':
-      return generateValue(
-        (def.schema ?? def.in ?? def.out) as SchemaLike,
-        options,
-        path,
-        depth + 1
-      )
-
-    case 'object':
-      return generateObject(schema, options, path, depth)
-
-    case 'array': {
-      if (options.includeArrayItems === false) return []
-      const itemSchema = (def.type ?? def.element ?? def.innerType) as
-        SchemaLike | undefined
-      return itemSchema
-        ? [generateValue(itemSchema, options, path.concat('0'), depth + 1)]
-        : []
-    }
-
-    case 'tuple': {
-      const items = (def.items ?? []) as SchemaLike[]
-      return items.map((item, index) =>
-        generateValue(item, options, path.concat(String(index)), depth + 1)
-      )
-    }
-
-    case 'record': {
-      const valueType = (def.valueType ?? def.valueSchema ?? def.value) as
-        SchemaLike | undefined
-      return {
-        key: valueType
-          ? generateValue(valueType, options, path.concat('key'), depth + 1)
-          : 'value',
-      }
-    }
-
-    case 'union': {
-      const optionsList = (def.options ?? []) as SchemaLike[]
-      return optionsList.length
-        ? generateValue(optionsList[0], options, path, depth + 1)
-        : null
-    }
-
-    case 'discriminatedunion':
-    case 'discriminated_union': {
-      const optionsMap = def.optionsMap as Map<string, SchemaLike> | undefined
-      const first =
-        optionsMap?.values().next().value ??
-        (def.options?.[0] as SchemaLike | undefined)
-      return first ? generateValue(first, options, path, depth + 1) : null
-    }
-
-    case 'intersection': {
-      const left = generateValue(def.left, options, path, depth + 1)
-      const right = generateValue(def.right, options, path, depth + 1)
-      if (isObject(left) && isObject(right)) return { ...left, ...right }
-      return right ?? left
-    }
-
-    case 'literal': {
-      const values = def.values ?? ('value' in def ? [def.value] : undefined)
-      return Array.isArray(values)
-        ? values[0]
-        : values?.values?.().next?.().value
-    }
-
-    case 'enum':
-    case 'nativeenum':
-    case 'native_enum': {
-      const values = getEnumValues(schema, def)
-      return values[0] ?? 'value'
-    }
-
-    case 'string':
-      return generateString(path, def, options)
-
-    case 'number':
-      return generateNumber(def)
-
-    case 'bigint':
-      return BigInt(1)
-
-    case 'boolean':
-      return true
-
-    case 'date':
-      return new Date('2026-01-01T00:00:00.000Z')
-
-    case 'null':
-      return null
-
-    case 'undefined':
-    case 'void':
-      return undefined
-
-    case 'nan':
-      return Number.NaN
-
-    case 'any':
-    case 'unknown':
-      return guessByPath(path, options)
-
-    case 'never':
-      throw new Error(
-        `Cannot generate input for never schema at ${path.join('.') || 'root'}`
-      )
-
-    default:
-      return guessByPath(path, options)
+  if (typeof node.$ref === 'string') {
+    return generateValue(
+      resolveRef(node.$ref, root),
+      options,
+      path,
+      depth + 1,
+      root
+    )
   }
+
+  if ('const' in node) return node.const
+  if (Array.isArray(node.enum) && node.enum.length) return node.enum[0]
+  if ('default' in node) return node.default
+
+  for (const key of ['anyOf', 'oneOf'] as const) {
+    const branches = node[key]
+    if (Array.isArray(branches) && branches.length) {
+      return generateValue(branches[0], options, path, depth + 1, root)
+    }
+  }
+
+  if (Array.isArray(node.allOf) && node.allOf.length) {
+    const values = node.allOf.map((part) =>
+      generateValue(part, options, path, depth + 1, root)
+    )
+    const objects = values.filter(isRecord)
+    if (objects.length === values.length && objects.length > 0) {
+      return Object.assign({}, ...objects)
+    }
+    return values[0]
+  }
+
+  if (isNeverSchema(node)) return failNever(path)
+
+  const type = pickType(node.type)
+
+  if (type === 'object' || (!type && (isObject(node.properties) || isObject(node.additionalProperties)))) {
+    return generateObject(node, options, path, depth, root)
+  }
+
+  if (type === 'array' || (!type && (Array.isArray(node.prefixItems) || isObject(node.items)))) {
+    return generateArray(node, options, path, depth, root)
+  }
+
+  if (type === 'string') return generateString(path, node, options)
+  if (type === 'number' || type === 'integer') return generateNumber(node)
+  if (type === 'boolean') return true
+  if (type === 'null') return null
+  if (type === 'undefined' || type === 'void') return undefined
+
+  return guessByPath(path, options)
 }
 
 function generateObject(
-  schema: SchemaLike,
+  node: Record<string, unknown>,
   options: AutoInputOptions,
   path: string[],
-  depth: number
+  depth: number,
+  root: unknown
 ): Record<string, unknown> {
-  const shape = getShape(schema)
+  const properties = isObject(node.properties) ? node.properties : undefined
+  const required = new Set(
+    Array.isArray(node.required) ? node.required.map(String) : []
+  )
   const output: Record<string, unknown> = {}
 
-  for (const [key, childSchema] of Object.entries(shape)) {
+  if (!properties) {
+    if (isObject(node.additionalProperties)) {
+      return {
+        key: generateValue(
+          node.additionalProperties,
+          options,
+          path.concat('key'),
+          depth + 1,
+          root
+        ),
+      }
+    }
+    return output
+  }
+
+  for (const [key, childSchema] of Object.entries(properties)) {
+    if (options.includeOptional === false && !required.has(key)) continue
     const value = generateValue(
-      childSchema as SchemaLike,
+      childSchema,
       options,
       path.concat(key),
-      depth + 1
+      depth + 1,
+      root
     )
     if (value !== undefined || options.includeOptional !== false)
       output[key] = value
@@ -183,14 +136,47 @@ function generateObject(
   return output
 }
 
+function generateArray(
+  node: Record<string, unknown>,
+  options: AutoInputOptions,
+  path: string[],
+  depth: number,
+  root: unknown
+): unknown[] {
+  if (Array.isArray(node.prefixItems)) {
+    return node.prefixItems.map((item, index) =>
+      generateValue(
+        item,
+        options,
+        path.concat(String(index)),
+        depth + 1,
+        root
+      )
+    )
+  }
+
+  if (options.includeArrayItems === false) return []
+  if (!isObject(node.items)) return []
+  return [
+    generateValue(
+      node.items,
+      options,
+      path.concat('0'),
+      depth + 1,
+      root
+    ),
+  ]
+}
+
 function generateString(
   path: string[],
-  def: any,
+  node: Record<string, unknown>,
   options: AutoInputOptions
 ): string | unknown {
   const key = path[path.length - 1]?.toLowerCase() ?? ''
   const fullPath = path.join('.').toLowerCase()
-  const minLength = getStringMinLength(def)
+  const minLength =
+    typeof node.minLength === 'number' ? node.minLength : undefined
   const ensureMinLength = (value: string) =>
     minLength && value.length < minLength ? value.padEnd(minLength, 'x') : value
 
@@ -227,9 +213,9 @@ function generateString(
   return ensureMinLength('test-string')
 }
 
-function generateNumber(def: any): number {
-  const min = getNumberMin(def)
-  if (typeof min === 'number') return min
+function generateNumber(node: Record<string, unknown>): number {
+  if (typeof node.minimum === 'number') return node.minimum
+  if (typeof node.exclusiveMinimum === 'number') return node.exclusiveMinimum
   return 1
 }
 
@@ -267,72 +253,58 @@ function resolveOverride(options: AutoInputOptions, path: string[]) {
   return { exists: false, value: undefined }
 }
 
-function getDef(schema: SchemaLike): any {
-  return schema._def ?? schema.def ?? {}
+function resolveSchema(schema: unknown, root: unknown): unknown {
+  if (isObject(schema) && typeof schema.$ref === 'string') {
+    return resolveRef(schema.$ref, root)
+  }
+  return schema
 }
 
-function getKind(schema: SchemaLike): string {
-  const def = getDef(schema)
-  const raw = def.typeName ?? def.type ?? schema.constructor?.name ?? 'unknown'
-  return String(raw).replace(/^Zod/, '').replace(/-/g, '_').toLowerCase()
+function resolveRef(ref: string, root: unknown): unknown {
+  if (!ref.startsWith('#/')) return undefined
+  let current: unknown = root
+  for (const rawPart of ref.slice(2).split('/')) {
+    const part = rawPart.replace(/~1/g, '/').replace(/~0/g, '~')
+    if (!isObject(current) || !(part in current)) return undefined
+    current = current[part]
+  }
+  return current
 }
 
-function getInnerType(schema: SchemaLike, def = getDef(schema)): SchemaLike {
-  return (schema.unwrap?.() ??
-    def.innerType ??
-    def.schema ??
-    def.type) as SchemaLike
-}
-
-function getShape(schema: SchemaLike): Record<string, z.ZodTypeAny> {
-  const def = getDef(schema)
-  const shape = schema.shape ?? def.shape
-  return typeof shape === 'function' ? shape() : (shape ?? {})
-}
-
-function getDefaultValue(def: any): unknown {
-  const value = def.defaultValue
-  return typeof value === 'function' ? value() : value
-}
-
-function getEnumValues(schema: SchemaLike, def: any): unknown[] {
-  if (Array.isArray((schema as any).options)) return (schema as any).options
-  if (Array.isArray(def.values)) return def.values
-  if (def.entries && typeof def.entries === 'object')
-    return Object.values(def.entries)
-  if (def.values && typeof def.values === 'object')
-    return Object.values(def.values)
-  return []
-}
-
-function getStringMinLength(def: any): number | undefined {
-  for (const check of def.checks ?? []) {
-    const c = check?._zod?.def ?? check
-    if (
-      (c.kind === 'min' || c.check === 'min_length' || c.type === 'min') &&
-      typeof c.value === 'number'
-    )
-      return c.value
-    if (typeof c.minimum === 'number') return c.minimum
+function pickType(type: unknown): string | undefined {
+  if (typeof type === 'string') return type
+  if (Array.isArray(type)) {
+    const first = type.find((entry) => entry !== 'null') ?? type[0]
+    return typeof first === 'string' ? first : undefined
   }
   return undefined
 }
 
-function getNumberMin(def: any): number | undefined {
-  for (const check of def.checks ?? []) {
-    const c = check?._zod?.def ?? check
-    if (
-      (c.kind === 'min' || c.check === 'greater_than' || c.type === 'min') &&
-      typeof c.value === 'number'
-    )
-      return c.value
-    if (typeof c.minimum === 'number') return c.minimum
-  }
-  return undefined
+function isNeverSchema(node: Record<string, unknown>): boolean {
+  if (!isObject(node.not)) return false
+  return (
+    Object.keys(node.not).length === 0 &&
+    node.type === undefined &&
+    node.enum === undefined &&
+    node.const === undefined &&
+    node.anyOf === undefined &&
+    node.oneOf === undefined &&
+    node.allOf === undefined
+  )
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
+function failNever(path: string[]): never {
+  throw new Error(
+    `Cannot generate input for never schema at ${path.join('.') || 'root'}`
+  )
+}
+
+function isObject(value: unknown): value is Record<string, any> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return isObject(value)
 }
 
 function isFileField(key: string, fullPath: string): boolean {

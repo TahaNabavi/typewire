@@ -14,7 +14,7 @@
       "slug": "quick-start",
       "title": "Quick start",
       "readme": true,
-      "sections": ["Install", "Quick start"]
+      "sections": ["Install", "Quick start", "Standard Schema"]
     },
     {
       "slug": "emitting",

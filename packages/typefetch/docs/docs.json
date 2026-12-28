@@ -8,6 +8,7 @@
       "readme": true,
       "sections": [
         "Features",
+        "What's New in v2.1.0",
         "What's New in v2.0.0",
         "What's New in v1.9.0",
         "What's New in v1.8.0",
@@ -30,6 +31,7 @@
       "readme": true,
       "sections": [
         "Defining API Contracts",
+        "Standard Schema",
         "Structured Request Model",
         "Request Schema Helper",
         "Backward Compatibility"

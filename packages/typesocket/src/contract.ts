@@ -1,3 +1,4 @@
+import { isSchema } from '@tahanabavi/typefetch'
 import type {
   ClientToServerDef,
   ServerToClientDef,
@@ -117,10 +118,23 @@ export function validateSocketContracts(contracts: SocketContracts): string[] {
         problems.push(
           `"${eventId}" is client->server but declares no \`request\` schema.`
         )
+      } else if (isClientToServer(def) && !isSchema(def.request)) {
+        problems.push(
+          `"${eventId}" has an unsupported \`request\` schema: expected a Standard Schema or a schema with safeParse().`
+        )
       }
       if (isServerToClient(def) && !def.payload) {
         problems.push(
           `"${eventId}" is server->client but declares no \`payload\` schema.`
+        )
+      } else if (isServerToClient(def) && !isSchema(def.payload)) {
+        problems.push(
+          `"${eventId}" has an unsupported \`payload\` schema: expected a Standard Schema or a schema with safeParse().`
+        )
+      }
+      if (isClientToServer(def) && def.ack && !isSchema(def.ack)) {
+        problems.push(
+          `"${eventId}" has an unsupported \`ack\` schema: expected a Standard Schema or a schema with safeParse().`
         )
       }
 

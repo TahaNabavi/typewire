@@ -36,7 +36,7 @@ as its own package.** The core is the runtime and nothing else.
 | 8c  | query-core seams — `gate` · `sources` · `updatedAt` · `reason`            | **done** — [release notes](../packages/query-core/docs/releases/v1.2.0.md) |
 | 9   | Examples updated to the v2 shape                                          | **done** — new `transports` example                                        |
 | 10  | `@tahanabavi/typewire-sync` — mirror · lock · leader, across browser tabs | **done** — [release notes](../packages/sync/docs/releases/v0.1.0.md)      |
-| 11  | Standard Schema accepted wherever a contract takes a schema               | planned — [`SCHEMA.md`](./SCHEMA.md)                                       |
+| 11  | Standard Schema accepted wherever a contract takes a schema               | **done** — S1–S4 shipped; S5 rides typefetch v3 — [`SCHEMA.md`](./SCHEMA.md) |
 | 12  | `@tahanabavi/typefetch-sse` — typed SSE and HTTP streaming                | planned — [`SSE.md`](./SSE.md)                                             |
 | 13  | `@tahanabavi/typewire-offline` — persisted cache + mutation outbox        | planned — [`OFFLINE.md`](./OFFLINE.md)                                     |
 | 14  | `typewire generate mcp` — contracts as agent tools                        | planned — [`MCP.md`](./MCP.md)                                             |
