@@ -1,4 +1,3 @@
-import { z } from 'zod'
 import {
   Contracts,
   EndpointDef,
@@ -22,6 +21,14 @@ import { kindFromHttpStatus, kindFromThrown } from './utils/error-kind'
 import { safeProgress } from './utils/progress'
 import { withDownloadProgress } from './utils/response-body'
 import { RichError, isContractError } from './errors'
+import {
+  assertSchema,
+  fieldErrorsFromIssues,
+  validationIssuesOf,
+  validate,
+  type AnySchema,
+  type InferSchemaOutput,
+} from './standard-schema'
 import { allowsDownloadProgress, httpTransport } from './transport/http'
 import {
   TRANSPORT_API_VERSION,
@@ -47,7 +54,7 @@ export class ApiClient<C extends Contracts, E extends ErrorLike = RichError> {
   private responseTransform: (data: any) => any = (d) => d
   private useMockData = false
   private mockDelay = { min: 100, max: 1000 }
-  private responseWrapper?: (successResponse: z.ZodTypeAny) => z.ZodTypeAny
+  private responseWrapper?: (successResponse: AnySchema) => AnySchema
   private tokenProvider?: TokenProvider
   private instrumentations: Instrumentation[] = []
   private requestCounter = 0
@@ -164,6 +171,21 @@ export class ApiClient<C extends Contracts, E extends ErrorLike = RichError> {
         const endpoint = module[endpointName] as EndpointDefZ
         const endpointId = `${moduleName}.${endpointName}`
 
+        assertSchema(
+          endpoint.request,
+          `Endpoint "${endpointId}" request`
+        )
+        assertSchema(
+          endpoint.response,
+          `Endpoint "${endpointId}" response`
+        )
+        for (const [key, errorSchema] of Object.entries(endpoint.errors ?? {})) {
+          assertSchema(
+            errorSchema,
+            `Endpoint "${endpointId}" error ${key}`
+          )
+        }
+
         // Resolve and check the contract once, here — a route pointing at an
         // unregistered transport, or missing a field its transport requires,
         // should fail at client construction with its id in the message rather
@@ -240,7 +262,7 @@ export class ApiClient<C extends Contracts, E extends ErrorLike = RichError> {
     if (delay) this.mockDelay = delay
   }
 
-  setResponseWrapper(wrapper: (successResponse: z.ZodTypeAny) => z.ZodTypeAny) {
+  setResponseWrapper(wrapper: (successResponse: AnySchema) => AnySchema) {
     this.responseWrapper = wrapper
   }
 
@@ -249,12 +271,15 @@ export class ApiClient<C extends Contracts, E extends ErrorLike = RichError> {
     return this.config.token
   }
 
-  private async request<TReq extends z.ZodTypeAny, TRes extends z.ZodTypeAny>(
+  private async request<
+    TReq extends AnySchema,
+    TRes extends AnySchema,
+  >(
     endpoint: EndpointDef<TReq, TRes>,
-    input: z.infer<TReq>,
+    input: InferSchemaOutput<TReq>,
     options?: RequestOptions,
     endpointId = ''
-  ): Promise<z.infer<TRes>> {
+  ): Promise<InferSchemaOutput<TRes>> {
     // Resolve a runtime override (devtools) without mutating the contract.
     const override = this.resolveOverride(endpointId, input)
     const activeEndpoint = this.applyOverrideSchemas(endpoint, override)
@@ -306,7 +331,9 @@ export class ApiClient<C extends Contracts, E extends ErrorLike = RichError> {
           typeof override.mock === 'function'
             ? (override.mock as (i: unknown) => unknown)(parsedInput)
             : override.mock
-        const data = this.responseTransform(activeEndpoint.response.parse(raw))
+        const data = this.responseTransform(
+          validate<InferSchemaOutput<TRes>>(activeEndpoint.response, raw)
+        )
         this.finishTrace(trace, data, true)
         return data
       }
@@ -348,14 +375,14 @@ export class ApiClient<C extends Contracts, E extends ErrorLike = RichError> {
    * exists for exactly this shape, so nothing the `ZodError` knew is lost by
    * normalising it.
    */
-  private parseInput<TReq extends z.ZodTypeAny>(
-    endpoint: EndpointDef<TReq, z.ZodTypeAny>,
+  private parseInput<TReq extends AnySchema>(
+    endpoint: EndpointDef<TReq, AnySchema>,
     adapter: TransportAdapter,
     input: unknown,
     endpointId: string
-  ): z.infer<TReq> {
+  ): InferSchemaOutput<TReq> {
     try {
-      return endpoint.request.parse(input)
+      return validate<InferSchemaOutput<TReq>>(endpoint.request, input)
     } catch (err) {
       const error = this.report(this.normalizeError(err))
 
@@ -391,8 +418,8 @@ export class ApiClient<C extends Contracts, E extends ErrorLike = RichError> {
   }
 
   private applyOverrideSchemas<
-    TReq extends z.ZodTypeAny,
-    TRes extends z.ZodTypeAny,
+    TReq extends AnySchema,
+    TRes extends AnySchema,
   >(
     endpoint: EndpointDef<TReq, TRes>,
     override: Override | undefined
@@ -471,16 +498,16 @@ export class ApiClient<C extends Contracts, E extends ErrorLike = RichError> {
   }
 
   private async performRequestLogic<
-    TReq extends z.ZodTypeAny,
-    TRes extends z.ZodTypeAny,
+    TReq extends AnySchema,
+    TRes extends AnySchema,
   >(
     endpoint: EndpointDef<TReq, TRes>,
     adapter: TransportAdapter,
-    parsedInput: z.infer<TReq>,
+    parsedInput: InferSchemaOutput<TReq>,
     endpointId: string,
     options?: RequestOptions,
     trace?: RequestTrace | null
-  ): Promise<z.infer<TRes>> {
+  ): Promise<InferSchemaOutput<TRes>> {
     const anyEndpoint = endpoint as AnyEndpointDefZ
 
     // Resolved here rather than in the adapter so token providers behave
@@ -602,11 +629,17 @@ export class ApiClient<C extends Contracts, E extends ErrorLike = RichError> {
         // doesn't fit the envelope falls through to the status-based error
         // instead of throwing a validation error over it.
         if (failure.wasJson && failure.enveloped && this.responseWrapper) {
-          const enveloped = this.responseWrapper(endpoint.response).safeParse(
-            failure.body
-          )
-          if (enveloped.success && (enveloped.data as any)?.success === false) {
-            throw this.buildEnvelopeFailure(enveloped.data as any, res.status)
+          try {
+            const enveloped = validate<any>(
+              this.responseWrapper(endpoint.response),
+              failure.body
+            )
+            if ((enveloped as any)?.success === false) {
+              throw this.buildEnvelopeFailure(enveloped as any, res.status)
+            }
+          } catch (err) {
+            // Fail open: an envelope mismatch must not mask the real error.
+            if (err instanceof RichError) throw err
           }
         }
 
@@ -631,23 +664,29 @@ export class ApiClient<C extends Contracts, E extends ErrorLike = RichError> {
       // Unwrapping a Blob, or handing one to a transform written for records,
       // would corrupt exactly the payloads that motivated these response types.
       if (!decoded.enveloped) {
-        return endpoint.response.parse(decoded.value)
+        return validate<InferSchemaOutput<TRes>>(
+          endpoint.response,
+          decoded.value
+        )
       }
 
       let responseData = decoded.value
 
       if (this.responseWrapper) {
         const wrappedSchema = this.responseWrapper(endpoint.response)
-        const parsedWrapped = wrappedSchema.parse(decoded.value) as any
+        const parsedWrapped = validate<any>(wrappedSchema, decoded.value)
 
-        if (parsedWrapped.success === false) {
+        if (parsedWrapped?.success === false) {
           throw this.buildEnvelopeFailure(parsedWrapped, res.status)
         }
 
-        responseData = parsedWrapped.data
+        responseData = parsedWrapped?.data
       }
 
-      const parsed = endpoint.response.parse(responseData)
+      const parsed = validate<InferSchemaOutput<TRes>>(
+        endpoint.response,
+        responseData
+      )
       return this.responseTransform(parsed)
     }
 
@@ -886,15 +925,15 @@ export class ApiClient<C extends Contracts, E extends ErrorLike = RichError> {
 
   private normalizeError(err: any) {
     if (err instanceof RichError) return err
-    if (err instanceof z.ZodError) {
+    const issues = validationIssuesOf(err)
+    if (issues) {
       return this.createError({
-        message: `Validation error: ${err.issues.map((e) => e.message).join(', ')}`,
+        message: `Validation error: ${issues.map((e) => e.message).join(', ')}`,
         code: 'VALIDATION_ERROR',
         kind: 'validation',
-        // `errors` is already `Record<string, string[]>`, which is exactly what
-        // Zod's flattened field errors are — so the per-field detail a caller
-        // would have read off the `ZodError` survives normalisation.
-        errors: z.flattenError(err).fieldErrors as Record<string, string[]>,
+        // Field errors are grouped by the first path segment, matching Zod's
+        // flattenError().fieldErrors shape that RichError.errors already uses.
+        errors: fieldErrorsFromIssues(issues),
       })
     }
     return this.createError({
@@ -916,6 +955,8 @@ export class ApiClient<C extends Contracts, E extends ErrorLike = RichError> {
         ? endpoint.mockData()
         : endpoint.mockData
 
-    return this.responseTransform(endpoint.response.parse(data))
+    return this.responseTransform(
+      validate(endpoint.response, data)
+    )
   }
 }

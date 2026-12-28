@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { validationIssuesOf } from '../standard-schema'
 import type { ErrorKind } from '../types'
 
 /**
@@ -62,7 +62,7 @@ export function kindFromHttpStatus(status: number | undefined): ErrorKind {
 }
 
 /**
- * Classify a failure that never produced a response: a thrown `ZodError`, an
+ * Classify a failure that never produced a response: a thrown schema error, an
  * aborted request, or a network-level `TypeError` from `fetch`.
  *
  * The browser withholds the cause of a network failure for security reasons, so
@@ -70,7 +70,7 @@ export function kindFromHttpStatus(status: number | undefined): ErrorKind {
  * failure, being offline, and a blocked CORS preflight alike.
  */
 export function kindFromThrown(err: unknown): ErrorKind {
-  if (err instanceof z.ZodError) return 'validation'
+  if (validationIssuesOf(err)) return 'validation'
 
   const name = (err as { name?: unknown } | null)?.name
   if (name === 'AbortError') return 'cancelled'

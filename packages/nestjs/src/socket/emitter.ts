@@ -1,5 +1,6 @@
 import type { ServerToClientDef } from '@tahanabavi/typesocket'
 import { formatZodIssues } from '../exceptions'
+import { safeValidate } from '../validation/validate'
 import { SocketContractException } from './exceptions'
 import type {
   BoundSocketEvent,
@@ -43,7 +44,7 @@ export function emitSocketEvent<E extends ServerToClientDef>(
     )
   }
 
-  const parsed = event.def.payload.safeParse(payload)
+  const parsed = safeValidate(event.def.payload, payload)
   if (!parsed.success) {
     throw new SocketContractException(
       event.eventId,

@@ -1,5 +1,6 @@
 import {
   RichError,
+  validate,
   TRANSPORT_API_VERSION,
   type AnyEndpointDefZ,
   type TransportAdapter,
@@ -60,7 +61,16 @@ function grpcFailureFields(
   endpoint: GrpcEndpoint
 ) {
   const schema = endpoint.errors?.[code]
-  const parsed = schema?.safeParse(body)
+  let data: unknown = body
+  let dataParsed = false
+  if (schema) {
+    try {
+      data = validate(schema, body)
+      dataParsed = true
+    } catch {
+      // Fail open: a body mismatch never hides the real transport error.
+    }
+  }
 
   return {
     message: message || `gRPC ${codeName(code)}`,
@@ -68,9 +78,9 @@ function grpcFailureFields(
     kind: kindFromGrpcCode(code),
     code: codeName(code).toUpperCase(),
     grpcCode: code,
-    data: parsed?.success ? parsed.data : body,
-    dataParsed: parsed?.success === true,
-    errorKey: parsed?.success === true ? code : undefined,
+    data,
+    dataParsed,
+    errorKey: dataParsed ? code : undefined,
   }
 }
 

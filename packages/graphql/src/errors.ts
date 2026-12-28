@@ -1,4 +1,8 @@
-import type { ErrorKind } from '@tahanabavi/typefetch'
+import {
+  validate,
+  type AnySchema,
+  type ErrorKind,
+} from '@tahanabavi/typefetch'
 import type { GraphqlError, GraphqlResponseBody } from './types'
 
 /**
@@ -93,8 +97,7 @@ export function combinedMessage(errors: readonly GraphqlError[]): string {
 export function graphqlFailureFields(
   body: GraphqlResponseBody,
   httpStatus: number,
-  errorSchemas:
-    Record<number | string, { safeParse(v: unknown): any }> | undefined
+  errorSchemas: Record<number | string, AnySchema> | undefined
 ) {
   const errors = body.errors ?? []
   const code = primaryCode(errors)
@@ -102,16 +105,25 @@ export function graphqlFailureFields(
 
   const schema = code !== undefined ? errorSchemas?.[code] : undefined
   const first = errors[0]
-  const parsed = schema?.safeParse(first?.extensions ?? first)
+  let data: unknown = errors
+  let dataParsed = false
+  if (schema) {
+    try {
+      data = validate(schema, first?.extensions ?? first)
+      dataParsed = true
+    } catch {
+      // Fail open: an error-shape mismatch never masks the real error.
+    }
+  }
 
   return {
     message: combinedMessage(errors),
     status,
     kind: kindFromGraphqlCode(code, status),
     code,
-    data: parsed?.success ? parsed.data : errors,
-    dataParsed: parsed?.success === true,
-    errorKey: parsed?.success === true ? code : undefined,
+    data,
+    dataParsed,
+    errorKey: dataParsed ? code : undefined,
     graphqlErrors: errors,
   }
 }

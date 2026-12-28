@@ -2,7 +2,7 @@
 
 ![typewire-nestjs — same contracts on the server: contract-bound routes, request/response validation, permission guard](./docs/assets/typewire-nestjs-banner.png)
 
-NestJS integration for the [TypeWire](https://github.com/TahaNabavi/typewire) ecosystem — bind handlers and validate **request input** and **response output** on the backend using the **exact same Zod contracts** your frontend consumes, over **every wire the client speaks**: REST/HTTP, gRPC (Connect JSON), GraphQL, and typesocket WebSocket gateways.
+NestJS integration for the [TypeWire](https://github.com/TahaNabavi/typewire) ecosystem — bind handlers and validate **request input** and **response output** on the backend using the **exact same contracts** your frontend consumes, over **every wire the client speaks**: REST/HTTP, gRPC (Connect JSON), GraphQL, and typesocket WebSocket gateways. Contracts accept any Standard Schema validator; Zod remains the default.
 
 One contract file. The client validates on the way out; typewire-nestjs validates on the way in — and guarantees your handlers return exactly what the contract promises, whichever protocol carried it.
 
@@ -28,7 +28,7 @@ One contract file. The client validates on the way out; typewire-nestjs validate
 npm install @tahanabavi/typewire-nestjs @tahanabavi/typefetch zod
 ```
 
-Peer dependencies: `@nestjs/common` + `@nestjs/core` (v10 or v11), `rxjs`, `reflect-metadata`, `zod@^4`.
+Peer dependencies: `@nestjs/common` + `@nestjs/core` (v10 or v11), `rxjs`, `reflect-metadata`, `zod@^4`. `zod` remains the documented default and a required peer in v4.x; contracts from other Standard Schema vendors also validate.
 
 Every non-HTTP wire ships behind its own entry point, so an HTTP-only app installs nothing extra. Each one's peer is a package the contract already needed — see [Every wire the client speaks](#every-wire-the-client-speaks):
 
@@ -110,6 +110,54 @@ That's it. For every bound endpoint:
 - **Route** — HTTP method and path are taken from the contract (`/users/:id` is the same param syntax NestJS uses). Use a prefix-less `@Controller()`, since contract paths are absolute.
 - **Request validation** — `params`, `query`, `body`, and declared `headers` are validated against `endpoint.request`. Failures return a `400` whose body the typefetch client surfaces as a first-class `RichError` (see below).
 - **Response validation** — the handler's return value is validated against `endpoint.response` **and stripped** of undeclared fields, so entities never leak extra data. A mismatch logs the issues and returns `500` — backend drift from the contract can't ship silently.
+
+---
+
+## Standard Schema
+
+Request and response validation on every wire — HTTP, gRPC, GraphQL and
+typesocket gateways — goes through typefetch's `validate()` helper. Contracts
+can use Zod 4, Valibot, ArkType, Zod Mini, or any
+[Standard Schema v1](https://standardschema.dev) validator; Zod 3 contracts keep
+working through `safeParse`. Zod remains the documented default and the examples
+here use it:
+
+```ts
+import * as v from 'valibot' // or arktype, zod, ...
+
+export const contracts = {
+  note: {
+    create: {
+      method: 'POST',
+      path: '/notes',
+      request: v.object({
+        body: v.object({ title: v.pipe(v.string(), v.minLength(2)) }),
+      }),
+      response: v.object({ id: v.string(), title: v.string() }),
+    },
+  },
+}
+```
+
+`safeValidate()` converts a vendor's issues into `ValidationError`, and
+`formatZodIssues()` normalizes issue paths from plain keys or `{ key }`
+segments into the same `errors` shape the typefetch client expects.
+
+Two server features still read Zod's schema internals (`_zod`/`_def`) and
+therefore require Zod-shaped schemas:
+
+- **Structured request detection** (`{ path, query, body, headers }`) and
+  form-data field/file inspection.
+- **Wire-type coercion** (`coerceInput`) of query/path strings to numbers,
+  booleans, dates, arrays and objects.
+
+Compatibility with Zod 3-style `_def` remains supported as before. Flat request
+schemas from other vendors validate correctly, but structured/non-Zod contracts
+skip coercion and form-data/structured-part introspection. The JSON Schema
+ladder used by OpenAPI generation prefers `~standard.jsonSchema` when the
+vendor implements it.
+
+---
 
 ## Every wire the client speaks
 
@@ -226,7 +274,7 @@ than answering JSON to a protobuf client. Put a grpc-web proxy in front, or drop
 ## GraphQL — no GraphQL runtime
 
 `@tahanabavi/typefetch-graphql` generates its operation document **from the
-endpoint's Zod `response` schema**. Both halves of the contract therefore agree
+endpoint's `response` schema** through Standard JSON Schema (any vendor; Zod by default). Both halves of the contract therefore agree
 on the selection set by construction — which means an operation can be addressed
 by name and answered from the same schema that asked for it. No `graphql`
 package, no SDL file, no resolver map.
@@ -489,7 +537,7 @@ HTTP turns everything in a URL into strings. The typefetch client serializes que
 | `z.object({...})` in query     | `'{"a":1}'` (JSON string)    | `{ a: 1 }`            |
 | `z.bigint()` in query          | `"9007199254740993"`         | `9007199254740993n`   |
 
-Coercion never invents data — if a value can't be coerced it is passed through untouched and Zod reports the real error. Disable with `coerce: false` (per endpoint or globally).
+Coercion never invents data — if a value can't be coerced it is passed through untouched and the contract schema reports the real error. Wire coercion reads Zod schema internals, so it applies to Zod-shaped schemas (see [Standard Schema](#standard-schema)). Disable with `coerce: false` (per endpoint or globally).
 
 ## Error shapes (RichError-compatible)
 
@@ -748,7 +796,7 @@ Details that keep it interoperable:
 
 ## OpenAPI / Swagger from contracts
 
-The same contracts generate a full OpenAPI 3.0 document — method, path, params, request body, and responses all derived from the Zod schemas, so **your API docs can never drift from what the client calls**.
+The same contracts generate a full OpenAPI 3.0 document — method, path, params, request body, and responses all derived from the contract schemas through `jsonSchemaOf()` (Standard JSON Schema or Zod 4), so **your API docs can never drift from what the client calls**.
 
 ```ts
 import { NestFactory } from '@nestjs/core'

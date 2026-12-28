@@ -1,5 +1,5 @@
 import { Middleware } from '@/types'
-import z from 'zod'
+import type { AnySchema } from '@/standard-schema'
 
 /**
  * TokenManagementOptions
@@ -50,8 +50,8 @@ export type AuthOptions = {
  * );
  */
 export const authMiddleware: Middleware<
-  z.ZodTypeAny,
-  z.ZodTypeAny,
+  AnySchema,
+  AnySchema,
   AuthOptions
 > = async (ctx, next, options) => {
   // Step 1 & 2: Check for and execute the token provider

@@ -4,7 +4,7 @@ import type {
   SocketContracts,
   SocketEventDef,
 } from '@tahanabavi/typesocket'
-import type { z } from 'zod'
+import type { AnySchema, InferSchemaOutput } from '@tahanabavi/typefetch'
 
 /**
  * typesocket is imported for **types only**, deliberately.
@@ -54,30 +54,30 @@ export type SocketEmitTarget = {
 
 /** The payload type of a `server->client` event. */
 export type InferSocketPayload<E> = E extends ServerToClientDef
-  ? z.infer<E['payload']>
+  ? InferSchemaOutput<E['payload']>
   : E extends BoundSocketEvent<infer D>
     ? D extends ServerToClientDef
-      ? z.infer<D['payload']>
+      ? InferSchemaOutput<D['payload']>
       : never
     : never
 
 /** The request (inbound payload) type of a `client->server` event. */
 export type InferSocketRequest<E> = E extends ClientToServerDef
-  ? z.infer<E['request']>
+  ? InferSchemaOutput<E['request']>
   : E extends BoundSocketEvent<infer D>
     ? D extends ClientToServerDef
-      ? z.infer<D['request']>
+      ? InferSchemaOutput<D['request']>
       : never
     : never
 
 /** The acknowledgement type of a `client->server` event, or `void`. */
 export type InferSocketAck<E> =
   E extends BoundSocketEvent<infer D>
-    ? D extends { ack: infer A extends z.ZodTypeAny }
-      ? z.infer<A>
+    ? D extends { ack: infer A extends AnySchema }
+      ? InferSchemaOutput<A>
       : void
-    : E extends { ack: infer A extends z.ZodTypeAny }
-      ? z.infer<A>
+    : E extends { ack: infer A extends AnySchema }
+      ? InferSchemaOutput<A>
       : void
 
 export interface SocketEventOptions {

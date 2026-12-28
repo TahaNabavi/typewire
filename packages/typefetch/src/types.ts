@@ -1,5 +1,4 @@
-// Import "zod" for schema-based runtime validation of request and response data
-import { z } from 'zod'
+import type { AnySchema, InferSchemaOutput } from './standard-schema'
 
 export type EncryptionMethod = 'AES' | 'DES' | 'RSA' | 'Base64' | 'Custom'
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
@@ -136,8 +135,8 @@ export type EncryptionConfig<TReq, TRes> = {
  * Base types for Zod schemas representing request and response structures.
  * These are abstract—each concrete endpoint will define its own Zod object for these.
  */
-export type RequestSchema = z.ZodTypeAny
-export type ResponseSchema = z.ZodTypeAny
+export type RequestSchema = AnySchema
+export type ResponseSchema = AnySchema
 
 /**
  * A permission requirement a contract endpoint may carry inline (the optional
@@ -178,7 +177,7 @@ export type PermissionRequirement = {
  * If a single key can carry multiple distinct bodies, the schema value itself
  * can be a `z.discriminatedUnion(...)`.
  */
-export type ErrorResponsesMap = Record<number | string, z.ZodTypeAny>
+export type ErrorResponsesMap = Record<number | string, AnySchema>
 
 /**
  * ErrorKind
@@ -332,13 +331,16 @@ export type EndpointBase<
    * - Either a function returning a mock response object
    * - Or a static mock response object
    */
-  mockData?: (() => z.infer<TRes>) | z.infer<TRes>
+  mockData?: (() => InferSchemaOutput<TRes>) | InferSchemaOutput<TRes>
 
   /**
    * Field-level encryption configuration.
    * Allows selecting specific fields in request/response to be encrypted/decrypted.
    */
-  encryption?: EncryptionConfig<z.infer<TReq>, z.infer<TRes>>
+  encryption?: EncryptionConfig<
+    InferSchemaOutput<TReq>,
+    InferSchemaOutput<TRes>
+  >
 
   /**
    * Optional custom headers. Can be:
@@ -346,12 +348,16 @@ export type EndpointBase<
    * - A function returning headers derived from the input data
    */
   headers?:
-    Record<string, string> | ((input: z.infer<TReq>) => Record<string, string>)
+    | Record<string, string>
+    | ((input: InferSchemaOutput<TReq>) => Record<string, string>)
 
   /**
    * Optional contract-driven tests used by the TypeFetch test runner.
    */
-  test?: EndpointTestConfig<z.infer<TReq>, z.infer<TRes>>
+  test?: EndpointTestConfig<
+    InferSchemaOutput<TReq>,
+    InferSchemaOutput<TRes>
+  >
 }
 
 /**
@@ -570,7 +576,7 @@ export type AnyEndpointDefZ = AnyEndpointDef<
 export type InferErrors<E> = E extends {
   errors: infer M extends ErrorResponsesMap
 }
-  ? { [S in keyof M]: z.infer<M[S]> }
+  ? { [S in keyof M]: InferSchemaOutput<M[S]> }
   : /* eslint-disable-next-line @typescript-eslint/no-empty-object-type */
     {}
 
@@ -588,7 +594,7 @@ export type InferError<E, S extends number | string> = E extends {
   errors: infer M extends ErrorResponsesMap
 }
   ? S extends keyof M
-    ? z.infer<M[S]>
+    ? InferSchemaOutput<M[S]>
     : never
   : never
 
@@ -770,9 +776,9 @@ export type RequestOptions = {
  */
 export type EndpointMethod<E extends AnyEndpointDefZ> = {
   (
-    input: z.infer<E['request']>, // Auto‑derived input type from Zod schema
+    input: InferSchemaOutput<E['request']>, // Auto-derived input type
     options?: RequestOptions // Optional timeout/cancel options
-  ): Promise<z.infer<E['response']>> // Parsed, validated output type
+  ): Promise<InferSchemaOutput<E['response']>> // Parsed, validated output type
   /** Stable `"module.endpoint"` identifier. */
   readonly endpointId: string
   /** The original contract definition for this endpoint. */
@@ -896,9 +902,9 @@ export type Override = {
   /** Inject artificial latency (ms) before the request resolves. */
   latencyMs?: number
   /** Swap the request validation schema at runtime (structure testing). */
-  request?: z.ZodTypeAny
+  request?: AnySchema
   /** Swap the response validation schema at runtime (structure testing). */
-  response?: z.ZodTypeAny
+  response?: AnySchema
 }
 
 /**

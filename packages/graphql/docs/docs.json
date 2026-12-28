@@ -7,7 +7,8 @@
       "title": "Overview",
       "readme": true,
       "sections": [
-        "Setup"
+        "Setup",
+        "Standard Schema"
       ]
     },
     {

@@ -1,4 +1,3 @@
-import { z } from 'zod'
 import type { Contracts, EndpointDefZ, RequestOptions } from '@/types'
 
 export type ApiTestMode = 'schema' | 'mock' | 'live' | 'full'
@@ -98,11 +97,4 @@ export type DiscoveredEndpoint = {
   moduleName: string
   endpointName: string
   endpoint: EndpointDefZ
-}
-
-export type SchemaLike = z.ZodTypeAny & {
-  _def?: any
-  def?: any
-  shape?: any
-  unwrap?: () => z.ZodTypeAny
 }

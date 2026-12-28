@@ -282,7 +282,7 @@ Every PR that changes a package's source must include a changeset.
 - [x] **`typewire-nestjs` beyond HTTP** — gRPC (Connect JSON), GraphQL, and `typesocket` WS gateways, all from the same contract file
 - [x] **query-core seams** — `gate` · `sources` · `updatedAt` · `reason`: four additive hooks, no behaviour change, that unblock the two packages below. [`docs/SYNC.md`](./docs/SYNC.md) §9
 - [x] **`typewire-sync`** — cross-tab coordination: mirrored cache writes, cross-tab single-flight, and one leader tab owning the socket. [`docs/SYNC.md`](./docs/SYNC.md) · [release notes](./packages/sync/docs/releases/v0.1.0.md)
-- [ ] **Standard Schema** — accept any Standard Schema validator (Zod 4, Valibot, ArkType, Effect) wherever a contract takes a schema, with zod still the default. Design in [`docs/SCHEMA.md`](./docs/SCHEMA.md)
+- [x] **Standard Schema** — accept any Standard Schema validator (Zod 4, Valibot, ArkType, Effect) wherever a contract takes a schema, with zod still the default. S1–S4 shipped in the 2.1.0 family; S5 (the `/zod` subpath and optional peer) rides typefetch v3. Design in [`docs/SCHEMA.md`](./docs/SCHEMA.md)
 - [ ] **`typefetch-sse`** — typed Server-Sent Events and HTTP streaming: a schema per event name, `AsyncIterable` responses, resume by `Last-Event-ID`. Design in [`docs/SSE.md`](./docs/SSE.md)
 - [ ] **`typewire-offline`** — a persisted cache and a durable mutation outbox that survives a reload and replays in order on reconnect. Design in [`docs/OFFLINE.md`](./docs/OFFLINE.md)
 - [ ] `typewire snapshot` + `diff` — breaking-change detection against a committed API-surface lockfile

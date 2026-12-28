@@ -1,4 +1,3 @@
-import { z } from 'zod'
 import type {
   Contracts,
   EndpointDefZ,
@@ -12,6 +11,12 @@ import { generateInput } from './generate-input'
 // which are erased before Jest resolves anything. A value import must be a real
 // path.
 import { describeEndpoint } from '../../transport/describe'
+import {
+  validate,
+  validationIssuesOf,
+  type AnySchema,
+  type InferSchemaOutput,
+} from '../../standard-schema'
 import type {
   ApiTestMode,
   ApiTestReport,
@@ -276,7 +281,7 @@ export class ApiTestRunner<C extends Contracts> {
         this.ctx,
         this.options.autoInput
       )
-      const parsedInput = endpoint.request.parse(input)
+      const parsedInput = validate(endpoint.request, input)
 
       if (phase === 'schema') {
         return {
@@ -302,7 +307,7 @@ export class ApiTestRunner<C extends Contracts> {
           typeof endpoint.mockData === 'function'
             ? endpoint.mockData()
             : endpoint.mockData
-        const parsedResponse = endpoint.response.parse(mockResponse)
+        const parsedResponse = validate(endpoint.response, mockResponse)
         await testCase.expect?.({
           input: parsedInput,
           response: parsedResponse,
@@ -390,14 +395,15 @@ async function resolveInput(
 }
 
 function normalizeError(error: unknown) {
-  if (error instanceof z.ZodError) {
-    const zodError = error as z.ZodError
+  const issues = validationIssuesOf(error)
+  if (issues) {
+    const anyError = error as any
     return {
-      name: zodError.name,
-      message: `Validation error: ${zodError.issues.map((issue) => issue.message).join(', ')}`,
+      name: anyError?.name ?? 'ValidationError',
+      message: `Validation error: ${issues.map((issue) => issue.message).join(', ')}`,
       code: 'VALIDATION_ERROR',
-      issues: zodError.issues,
-      stack: zodError.stack,
+      issues,
+      stack: anyError?.stack,
     }
   }
 

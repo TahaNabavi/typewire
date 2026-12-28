@@ -1,5 +1,5 @@
 import { Middleware } from '@/types'
-import z from 'zod'
+import type { AnySchema } from '@/standard-schema'
 
 export type LoggingOptions = {
   logRequest?: boolean
@@ -8,8 +8,8 @@ export type LoggingOptions = {
 }
 
 export const loggingMiddleware: Middleware<
-  z.ZodTypeAny,
-  z.ZodTypeAny,
+  AnySchema,
+  AnySchema,
   LoggingOptions
 > = async (ctx, next, options) => {
   const { logRequest = true, logResponse = true, debug = true } = options || {}

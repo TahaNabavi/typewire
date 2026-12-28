@@ -1,4 +1,5 @@
 import { RichError } from '../errors'
+import { validate } from '../standard-schema'
 import type {
   AnyEndpointDefZ,
   EndpointDefZ,
@@ -336,7 +337,16 @@ export const httpTransport: TransportAdapter<'http'> = {
     // raw body when there is not. Error-typing must never throw over the real
     // error.
     const errorSchema = endpoint.errors?.[res.status]
-    const parsed = errorSchema?.safeParse(body)
+    let parsed = false
+    let data: unknown = body
+    if (errorSchema) {
+      try {
+        data = validate(errorSchema, body)
+        parsed = true
+      } catch {
+        // Fail open: an invalid error body still arrives as the raw payload.
+      }
+    }
     const errorBody = body as any
 
     return {
@@ -348,9 +358,9 @@ export const httpTransport: TransportAdapter<'http'> = {
         title: errorBody.title,
         detail: errorBody.detail,
         errors: errorBody.errors,
-        data: parsed?.success ? parsed.data : errorBody,
-        dataParsed: parsed?.success === true,
-        errorKey: parsed?.success === true ? res.status : undefined,
+        data,
+        dataParsed: parsed,
+        errorKey: parsed ? res.status : undefined,
       },
       body,
       wasJson,

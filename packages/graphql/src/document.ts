@@ -1,18 +1,18 @@
-import { z } from 'zod'
+import { jsonSchemaOf, type AnySchema } from '@tahanabavi/typefetch'
 
 /**
  * Document generation
  * ===================
  * The reason to use this transport rather than a GraphQL client: **the selection
- * set is derived from the Zod schema that validates the response**, so the shape
+ * set is derived from the schema that validates the response**, so the shape
  * that requests the data and the shape that checks it are the same object and
  * cannot drift. A field added to the schema is requested; a field removed stops
  * being requested; a typo is a type error rather than a `null` in production.
  *
- * It walks `z.toJSONSchema()` output rather than Zod's internals — that is
- * public, stable API in Zod 4, and it already resolves the representation
- * questions (what is optional, what is nullable, what is a union) that make
- * schema introspection fragile.
+ * It walks Standard JSON Schema output rather than any library's internals, so
+ * every Standard Schema vendor (Zod 4, Valibot, ArkType, ...) works with no
+ * adapter, and the converter resolves the representation questions (what is
+ * optional, what is nullable, what is a union) that make introspection fragile.
  *
  * Where a selection set genuinely cannot be inferred — unions, records, cycles —
  * it refuses with the path that caused it and points at `document`. Guessing
@@ -200,8 +200,8 @@ export function operationNameOf(document: string): string | undefined {
 
 export type GenerateDocumentInput = {
   operation: 'query' | 'mutation'
-  request: z.ZodTypeAny
-  response: z.ZodTypeAny
+  request: AnySchema
+  response: AnySchema
   root?: string
   operationName: string
   variableTypes?: Record<string, string>
@@ -218,14 +218,20 @@ export type GenerateDocumentInput = {
 export function generateDocument(input: GenerateDocumentInput): string {
   const { operation, request, response, root, operationName } = input
 
-  const requestSchema = z.toJSONSchema(request, {
-    io: 'input',
-    unrepresentable: 'any',
-  }) as JsonSchema
-  const responseSchema = z.toJSONSchema(response, {
-    io: 'output',
-    unrepresentable: 'any',
-  }) as JsonSchema
+  let requestSchema: JsonSchema
+  let responseSchema: JsonSchema
+  try {
+    requestSchema = jsonSchemaOf(request, 'draft-2020-12', 'input', {
+      libraryOptions: { unrepresentable: 'any' },
+    }) as JsonSchema
+    responseSchema = jsonSchemaOf(response, 'draft-2020-12', 'output', {
+      libraryOptions: { unrepresentable: 'any' },
+    }) as JsonSchema
+  } catch (error) {
+    throw new DocumentGenerationError(
+      error instanceof Error ? error.message : String(error)
+    )
+  }
 
   const properties = (requestSchema.properties ?? {}) as Record<
     string,

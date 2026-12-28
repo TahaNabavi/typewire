@@ -35,6 +35,31 @@ client.init()
 Registration is explicit, so an app that never registers this transport never
 ships a byte of it.
 
+## Standard Schema
+
+Request, response and typed error schemas accept any
+[Standard Schema v1](https://standardschema.dev) validator: Zod 4, Valibot,
+ArkType, Zod Mini, or a custom object carrying `~standard.validate`. Zod 3
+contracts keep working through the `safeParse` fallback. Zod remains the
+documented default and the examples here use it:
+
+```ts
+import * as v from 'valibot' // or arktype, zod, ...
+
+getUser: {
+  transport: 'grpc',
+  service: 'user.v1.UserService',
+  rpc: 'GetUser',
+  request: v.object({ id: v.string() }),
+  response: v.object({ id: v.string(), name: v.string() }),
+}
+```
+
+Validation goes through typefetch's shared `validate()` helper, and errors in
+declared error-body schemas stay fail-open: a body that does not match never
+masks the real gRPC error. An unsupported schema fails at `client.init()` naming
+the endpoint. See [`docs/releases/v0.2.0.md`](./docs/releases/v0.2.0.md).
+
 ## Contracts
 
 ```ts
@@ -88,8 +113,9 @@ Connect-Timeout-Ms: 5000
 {"id":"u_1"}
 ```
 
-Your Zod schemas stay the source of truth. No `.proto` is parsed at runtime and
-no protobuf runtime is installed.
+Your contract schemas stay the source of truth (Zod by default, any Standard
+Schema validator). No `.proto` is parsed at runtime and no protobuf runtime is
+installed.
 
 > Already running **grpc-gateway** with transcoded REST paths? You need no
 > adapter at all — that is the built-in `http` transport.

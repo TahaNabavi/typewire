@@ -752,6 +752,9 @@ importers:
 
   packages/typesocket:
     devDependencies:
+      '@tahanabavi/typefetch':
+        specifier: workspace:*
+        version: link:../typefetch
       '@types/node':
         specifier: ^24.3.0
         version: 24.13.3

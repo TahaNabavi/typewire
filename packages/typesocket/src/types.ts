@@ -1,4 +1,4 @@
-import type { z } from 'zod'
+import type { AnySchema, InferSchemaOutput } from '@tahanabavi/typefetch'
 import type { ErrorLike } from './errors'
 
 /* ============================================================================
@@ -36,8 +36,8 @@ export type PermissionRequirement = {
 
 /** An event the client sends and the server handles. */
 export type ClientToServerDef<
-  TReq extends z.ZodTypeAny = z.ZodTypeAny,
-  TAck extends z.ZodTypeAny = z.ZodTypeAny,
+  TReq extends AnySchema = AnySchema,
+  TAck extends AnySchema = AnySchema,
 > = {
   direction: 'client->server'
   /** Wire event name. Defaults to the key the event is declared under. */
@@ -64,7 +64,7 @@ export type ClientToServerDef<
 }
 
 /** An event the server pushes and the client listens for. */
-export type ServerToClientDef<TPayload extends z.ZodTypeAny = z.ZodTypeAny> = {
+export type ServerToClientDef<TPayload extends AnySchema = AnySchema> = {
   direction: 'server->client'
   /** Wire event name. Defaults to the key the event is declared under. */
   event?: string
@@ -109,7 +109,7 @@ export type WaitOptions = {
 }
 
 /** Resolves an event's ack schema, or `never` when none is declared. */
-type AckOf<E> = E extends { ack: infer A extends z.ZodTypeAny } ? A : never
+type AckOf<E> = E extends { ack: infer A extends AnySchema } ? A : never
 
 /**
  * The callable produced for a `client->server` event.
@@ -119,16 +119,16 @@ type AckOf<E> = E extends { ack: infer A extends z.ZodTypeAny } ? A : never
  */
 export type EmitApi<E extends ClientToServerDef = ClientToServerDef> = {
   (
-    input: z.infer<E['request']>,
+    input: InferSchemaOutput<E['request']>,
     options?: EmitOptions
-  ): E extends { ack: z.ZodTypeAny } ? Promise<z.infer<AckOf<E>>> : void
+  ): E extends { ack: AnySchema } ? Promise<InferSchemaOutput<AckOf<E>>> : void
 
   /**
    * Validates now, sends on the next connect. Frames flush in declaration
    * order. Throws immediately if `input` fails its schema, so a bad payload
    * can't sit in the buffer until connect to fail invisibly.
    */
-  queue(input: z.infer<E['request']>): void
+  queue(input: InferSchemaOutput<E['request']>): void
 
   /** Stable `"module.event"` identifier — the cross-package key. */
   readonly eventId: string
@@ -141,15 +141,15 @@ export type EmitApi<E extends ClientToServerDef = ClientToServerDef> = {
 /** The listener object produced for a `server->client` event. */
 export type ListenApi<E extends ServerToClientDef = ServerToClientDef> = {
   /** Subscribes. Returns an unsubscribe function. */
-  on(handler: (payload: z.infer<E['payload']>) => void): Unsubscribe
+  on(handler: (payload: InferSchemaOutput<E['payload']>) => void): Unsubscribe
   /** Subscribes for exactly one *valid* payload. */
-  once(handler: (payload: z.infer<E['payload']>) => void): Unsubscribe
+  once(handler: (payload: InferSchemaOutput<E['payload']>) => void): Unsubscribe
   /** Detaches a handler registered via `on`/`once`. */
-  off(handler: (payload: z.infer<E['payload']>) => void): void
+  off(handler: (payload: InferSchemaOutput<E['payload']>) => void): void
   /** Detaches every handler for this event. */
   offAll(): void
   /** Resolves with the next valid payload. */
-  wait(options?: WaitOptions): Promise<z.infer<E['payload']>>
+  wait(options?: WaitOptions): Promise<InferSchemaOutput<E['payload']>>
   /** Number of currently attached handlers. */
   readonly listenerCount: number
 
@@ -292,9 +292,9 @@ export type SocketOverride = {
   /** Force a failure instead of sending/dispatching. */
   error?: { code?: string; message?: string }
   /** Swap the outbound request schema at runtime. */
-  request?: z.ZodTypeAny
+  request?: AnySchema
   /** Swap the inbound payload / ack schema at runtime. */
-  response?: z.ZodTypeAny
+  response?: AnySchema
 }
 
 /**

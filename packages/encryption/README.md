@@ -49,6 +49,11 @@ client.use(encryptionMiddleware, {
 client.init()
 ```
 
+Encryption is schema-vendor-agnostic: the middleware accepts contracts built with
+any Standard Schema validator (Zod remains the documented default), and the
+`encryption` config is read from the endpoint regardless of which validator
+produced its schemas.
+
 Which fields are encrypted is declared on the endpoint, not at the call site:
 
 ```ts

@@ -1,11 +1,11 @@
 import type {
+  AnySchema,
   Middleware,
   DeepEncryptionMap,
   EncryptionMethod,
 } from '@tahanabavi/typefetch'
 import CryptoJS from 'crypto-js'
 import forge from 'node-forge'
-import { z } from 'zod'
 
 type SymmetricKeyMaterial = {
   type: 'symmetric'
@@ -268,8 +268,8 @@ function getRequestBodyMap(map: DeepEncryptionMap): DeepEncryptionMap {
 }
 
 export const encryptionMiddleware: Middleware<
-  z.ZodTypeAny,
-  z.ZodTypeAny,
+  AnySchema,
+  AnySchema,
   EncryptionOptions
 > = async (ctx, next, options) => {
   if (!options) {
