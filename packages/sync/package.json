@@ -1,6 +1,6 @@
 {
   "name": "@tahanabavi/typewire-sync",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": false,
   "description": "Cross-tab mirror, lock and leader primitives for TypeWire: coordinate browser tabs over replaceable channel and lock adapters, with a query-core binding.",
   "author": {

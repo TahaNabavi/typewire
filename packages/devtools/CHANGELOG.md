@@ -1,5 +1,20 @@
 # @tahanabavi/type-devtools
 
+## 1.2.0
+
+### Minor Changes
+
+- c70de63: Render the sync axis in the panel: tab badges on rows, action tags from
+  `connectSync` and connector `{ tags }`, a traffic-derived tab filter, and
+  search/copy support for `tab` and `tags`. Re-export `connectSync` and the new
+  `ConnectorOptions` / sync-like types from core. `transportColor` understands the
+  `sync` wire. Existing timelines without tabs or tags remain unchanged.
+
+### Patch Changes
+
+- Updated dependencies [6a82614]
+  - @tahanabavi/type-devtools-core@1.3.0
+
 ## 1.1.1
 
 ### Patch Changes

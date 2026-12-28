@@ -1,5 +1,12 @@
 # @tahanabavi/typefetch-react
 
+## 1.1.3
+
+### Patch Changes
+
+- Updated dependencies [6a82614]
+  - @tahanabavi/typefetch-query-core@1.3.0
+
 ## 1.1.2
 
 ### Patch Changes
