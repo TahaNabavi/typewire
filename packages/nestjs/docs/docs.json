@@ -1,6 +1,6 @@
 {
   "$schema": "../../../docs/docs.schema.json",
-  "documentsVersion": "4.0.0",
+  "documentsVersion": "4.1.0",
   "pages": [
     {
       "slug": "installation",
@@ -20,7 +20,8 @@
         "Every wire the client speaks",
         "gRPC — Connect JSON, no protobuf",
         "GraphQL — no GraphQL runtime",
-        "WebSocket gateways (typesocket)"
+        "WebSocket gateways (typesocket)",
+        "Server-Sent Events (SSE)"
       ]
     },
     {

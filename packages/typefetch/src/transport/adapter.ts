@@ -45,6 +45,14 @@ export type TransportCapabilities = {
   downloadProgress?: boolean
   /** Which `responseType` values mean anything. `undefined` means none do. */
   responseTypes?: readonly ResponseType[]
+  /**
+   * This wire returns a stream instead of a single value.
+   *
+   * The client exempts such endpoints from its `timeout` option: a stream that
+   * stays open for twenty minutes is working, not slow. The transport owns its
+   * own idle/retry timing instead.
+   */
+  streaming?: boolean
 }
 
 /** Everything an adapter is given about the request it is building. */
@@ -90,6 +98,14 @@ export type TransportDecoded = {
    * own envelope (GraphQL's `data`/`errors`) also decline it.
    */
   enveloped: boolean
+  /**
+   * The value is a stream the adapter already validates frame by frame.
+   *
+   * The client skips `endpoint.response.parse`, the response wrapper and
+   * `useResponseTransform`, for the same reason a `Blob` skips them: there is
+   * no single terminal body, and unwrapping a stream would corrupt it.
+   */
+  stream?: true
 }
 
 /** A wire failure, broken into the parts the client needs. */

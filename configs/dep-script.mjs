@@ -10,4 +10,5 @@ export const MUST_BE_CLEAN = [
   ['typefetch', 'the core: every consumer pays for anything added here'],
   ['graphql', 'a transport must not cost more than the core it plugs into'],
   ['grpc', 'no protobuf runtime — that is the whole point of the codec seam'],
+  ['sse', 'a transport must not cost more than the core it plugs into'],
 ]

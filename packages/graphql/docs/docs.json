@@ -1,6 +1,6 @@
 {
   "$schema": "../../../docs/docs.schema.json",
-  "documentsVersion": "0.1.0",
+  "documentsVersion": "0.2.0",
   "pages": [
     {
       "slug": "overview",

@@ -46,6 +46,11 @@ type RequestTrace = {
   requestId: string
   endpointId: string
   startedAt: number
+  /**
+   * Set when the transport returned a stream. Its success/error is emitted when
+   * the stream settles, not when the response headers arrive.
+   */
+  stream?: boolean
 }
 
 export class ApiClient<C extends Contracts, E extends ErrorLike = RichError> {
@@ -353,7 +358,9 @@ export class ApiClient<C extends Contracts, E extends ErrorLike = RichError> {
         options,
         trace
       )
-      this.finishTrace(trace, data, false)
+      // A stream settles later, when its iterator finishes or errors. Wrapping
+      // it in `performRequestLogic` already owns that trace's terminal event.
+      if (!trace?.stream) this.finishTrace(trace, data, false)
       return data
     } catch (err) {
       this.failTrace(trace, err)
@@ -497,6 +504,150 @@ export class ApiClient<C extends Contracts, E extends ErrorLike = RichError> {
     })
   }
 
+  /**
+   * Observe a streaming transport's frames without the core knowing the wire.
+   *
+   * The wrapper keeps the returned value fully transparent: iteration, `close`
+   * and side properties (`lastEventId`, `resumed`, `closed`) pass through, while
+   * each yielded frame becomes a `stream` event and the trace's success/error
+   * fires when the iterator settles rather than when the headers arrived.
+   */
+  private instrumentStream<T>(value: T, trace: RequestTrace): T {
+    if (
+      value === null ||
+      typeof value !== 'object' ||
+      typeof (value as { [Symbol.asyncIterator]?: unknown })[
+        Symbol.asyncIterator
+      ] !== 'function'
+    ) {
+      trace.stream = false
+      return value
+    }
+
+    const target = value as Record<PropertyKey, unknown> & {
+      [Symbol.asyncIterator]: () => AsyncIterator<unknown>
+    }
+    const self = this
+    let frames = 0
+    let lastEventId: string | undefined
+    let resumed = 0
+    let settled = false
+
+    const summary = () => {
+      if (lastEventId === undefined) {
+        try {
+          const current = target.lastEventId
+          if (typeof current === 'string') lastEventId = current
+        } catch {
+          // A host object may throw on an unexpected read; the summary can omit it.
+        }
+      }
+      return { frames, lastEventId, resumed }
+    }
+
+    const settleSuccess = () => {
+      if (settled) return
+      settled = true
+      self.finishTrace(trace, summary(), false)
+    }
+
+    const settleError = (err: unknown) => {
+      if (settled) return
+      settled = true
+      self.failTrace(trace, err)
+    }
+
+    const emitFrame = (frame: unknown) => {
+      frames += 1
+      const record =
+        frame !== null && typeof frame === 'object'
+          ? (frame as Record<string, unknown>)
+          : {}
+      const event =
+        typeof record.event === 'string' ? record.event : 'message'
+      const id = typeof record.id === 'string' ? record.id : undefined
+      if (id !== undefined) lastEventId = id
+      const wasResumed = record.resumed === true
+      if (wasResumed) resumed += 1
+      self.emit({
+        type: 'stream',
+        requestId: trace.requestId,
+        endpointId: trace.endpointId,
+        event,
+        frames,
+        ...(id !== undefined ? { id } : {}),
+        ...(wasResumed ? { resumed: true } : {}),
+        ...(record.unknown === true ? { unknown: true } : {}),
+        ...(record.error !== undefined || record.kind === 'validation'
+          ? { invalid: true }
+          : {}),
+        durationMs: self.nowMs() - trace.startedAt,
+      })
+    }
+
+    return new Proxy(target, {
+      get(obj, prop, receiver) {
+        if (prop === Symbol.asyncIterator) {
+          return () => {
+            const iterator = target[Symbol.asyncIterator]()
+            const wrapped: AsyncIterator<unknown> = {
+              async next(...args: [] | [unknown]) {
+                let result: IteratorResult<unknown>
+                try {
+                  result = await iterator.next(...args)
+                } catch (err) {
+                  settleError(err)
+                  throw err
+                }
+                if (result.done) {
+                  settleSuccess()
+                  return result
+                }
+                emitFrame(result.value)
+                return result
+              },
+              async return(value?: unknown) {
+                let result: IteratorResult<unknown>
+                try {
+                  result = iterator.return
+                    ? await iterator.return(value)
+                    : { done: true, value }
+                } catch (err) {
+                  settleError(err)
+                  throw err
+                }
+                settleSuccess()
+                return result
+              },
+              async throw(error?: unknown) {
+                if (iterator.throw) {
+                  try {
+                    return await iterator.throw(error)
+                  } catch (err) {
+                    settleError(err)
+                    throw err
+                  }
+                }
+                settleError(error)
+                throw error
+              },
+            }
+            return wrapped
+          }
+        }
+        if (prop === 'close') {
+          return (...args: unknown[]) => {
+            const close = obj.close as (...a: unknown[]) => unknown
+            const result = close.apply(target, args)
+            settleSuccess()
+            return result
+          }
+        }
+        return Reflect.get(obj, prop, receiver)
+      },
+    }) as T
+  }
+
   private async performRequestLogic<
     TReq extends AnySchema,
     TRes extends AnySchema,
@@ -562,7 +713,10 @@ export class ApiClient<C extends Contracts, E extends ErrorLike = RichError> {
     // a user navigating away is not.
     let timedOut = false
 
-    if (options?.timeout) {
+    // A streaming transport returns an open stream, not one slow response; a
+    // request timeout would kill a working connection after N ms. The stream
+    // adapter owns its own idle timeout instead.
+    if (options?.timeout && adapter.capabilities?.streaming !== true) {
       controller = new AbortController()
       timeoutId = setTimeout(() => {
         timedOut = true
@@ -659,6 +813,20 @@ export class ApiClient<C extends Contracts, E extends ErrorLike = RichError> {
       }
 
       const decoded = await adapter.decode(res, transportCtx)
+
+      // A stream has no single terminal body: the adapter validates each frame
+      // against its own event schema, so parsing the whole stream as
+      // `endpoint.response` (or handing it to a transform) would corrupt it.
+      if (decoded.stream) {
+        if (trace) {
+          trace.stream = true
+          return this.instrumentStream(
+            decoded.value,
+            trace
+          ) as InferSchemaOutput<TRes>
+        }
+        return decoded.value as InferSchemaOutput<TRes>
+      }
 
       // Envelopes and the global response transform are JSON/text concepts.
       // Unwrapping a Blob, or handing one to a transform written for records,

@@ -34,7 +34,11 @@ import type {
   ResolvedContractOptions,
   TypeFetchModuleOptions,
 } from '../types'
-import { describeContractRoute, isHttpEndpoint } from '../transport'
+import {
+  describeContractRoute,
+  isHttpEndpoint,
+  isSseEndpoint,
+} from '../transport'
 import { validateRequest } from '../validation/request-validator'
 import { safeValidate } from '../validation/validate'
 
@@ -102,6 +106,11 @@ export class ContractValidationInterceptor implements NestInterceptor {
       request[PARSED_REQUEST_KEY] = parsed
       this.syncRequest(request, parsed)
     }
+
+    // An SSE stream has no single terminal body to validate, encrypt or shape:
+    // each frame is validated against its event schema by SseTransformInterceptor
+    // instead. The request half above still applies.
+    if (isSseEndpoint(endpoint)) return next.handle()
 
     const encryptResponse = Boolean(endpoint.encryption?.response)
 

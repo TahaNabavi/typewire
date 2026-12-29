@@ -37,6 +37,7 @@ export type {
   InspectorOverride,
   InspectorProgress,
   InspectorSource,
+  InspectorStreamProgress,
   Instrumentable,
   MutationSnapshot,
   SyncEventLike,

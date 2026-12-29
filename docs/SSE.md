@@ -1,4 +1,4 @@
-# `typefetch-sse` — typed streaming (design)
+# `typefetch-sse` — typed streaming
 
 Every product built in the last two years streams something: tokens from a model,
 progress from a job, rows from an export. TypeWire speaks request/response on
@@ -6,7 +6,10 @@ three wires and has no answer for the fourth. Server-Sent Events is the transpor
 under most of it — a plain HTTP response with a text body — so it belongs in this
 family as another adapter rather than as a new concept.
 
-**Status: design, not implementation.** Roadmap row 12 in [`ROADMAP.md`](./ROADMAP.md).
+**Status: implemented (E1–E5).** Roadmap row 12 in [`ROADMAP.md`](./ROADMAP.md);
+release notes in [`packages/sse/docs/releases/v0.1.0.md`](../packages/sse/docs/releases/v0.1.0.md).
+The design below is kept as the record of why the seam and the resume rules
+look the way they do; the package README is the daily reference.
 
 ---
 
@@ -27,8 +30,9 @@ quietly did both would be a socket with worse ergonomics.
 
 In scope: SSE framing, per-event schemas, resume, backpressure, one contract.
 Out of scope: bidirectional streams, gRPC server-streaming (that belongs in
-`typefetch-grpc` behind the same core seam), and any server implementation —
-`typewire-nestjs` gains `@SseEndpoint()` afterwards, as a separate row.
+`typefetch-grpc` behind the same core seam), and client-side server
+implementation — the server half landed separately as
+`@tahanabavi/typewire-nestjs/sse`'s `@SseEndpoint()` in E5.
 
 ## 3. What the core is missing, honestly
 
@@ -275,22 +279,37 @@ Against a hand-written `node:http` server, in the style of `examples/transports`
 | E2  | Parser + adapter     | framing, `build`/`decode`/`fail`/`describe`, one-shot streams                                                    |
 | E3  | Resume               | `send()`, backoff, `Last-Event-ID`, idle timeout                                                                 |
 | E4  | `sseStream()` typing | the per-event discriminated union from `events`                                                                  |
-| E5  | Downstream           | devtools frame rows (reusing the existing progress ticks), query-core's answer to §12.2, nestjs `@SseEndpoint()` |
+| E5  | Downstream           | devtools frame ticks on the existing progress channel, query-core's §12.2 answer, nestjs `@SseEndpoint()` |
 
-## 12. Open questions
+All five milestones shipped. `@tahanabavi/typewire-nestjs/sse` adds
+`@SseEndpoint()`, `@SseTransformInterceptor` and `@SseLastEventId()`:
+per-event frame validation, comment heartbeats, `Last-Event-ID` delivery, and
+the same structured request validation as HTTP while response envelope and
+terminal response validation stay off. Devtools keeps one timeline row per
+stream and renders `StreamTicks` from the progress channel — the stream's frame
+events never enter the event log. Query-core's answer is recorded below and in
+its README.
 
-1. **Does `response` stay required?** `z.void()` reads like a placeholder. The
-   alternative is making the base contract's `response` optional when the
-   transport declares `streaming` — cleaner to write, but it loosens a type every
-   other transport relies on.
-2. **What does query-core do with a stream?** Caching a stream is meaningless;
-   caching its _accumulated_ value is exactly what a chat UI wants. Options: out
-   of scope (the app accumulates), or a `reduce` on the endpoint that folds
-   frames into the cached value. Current lean: out of scope for E1–E4, revisit
-   with a real example.
-3. **Devtools representation.** A stream is one row with N frames, or N rows? The
-   progress ticks `devtools-core` already stores were built for transfer bars and
-   fit the first shape almost exactly.
-4. **NDJSON.** The same parser with a different framing, and it is what several
-   APIs actually ship. A second `kind`, or a `framing: "sse" | "ndjson"` option
-   on this one?
+## 12. Open questions — resolved
+
+1. **Does `response` stay required?** **Yes.** `response` remains required on
+   every contract; SSE endpoints use `z.void()` as a placeholder. The transport
+   itself never validates a terminal body. The alternative — making `response`
+   optional when a transport declares `streaming` — was rejected because the
+   core's contract types must stay independent of transport-specific fields.
+2. **What does query-core do with a stream?** **Out of scope.** Query-core caches
+   one value per endpoint+input; caching a live stream is meaningless and
+   accumulating frames is application state (a chat transcript, a progress log).
+   Call `sseStream()` directly and fold frames in the app. A `reduce` helper is
+   deferred until a real example justifies its API. This is documented in
+   [`packages/query-core/README.md`](../packages/query-core/README.md).
+3. **Devtools representation.** **One row per stream**, with frame ticks on the
+   existing progress channel rather than N event-log rows. Each frame emits a
+   `stream` instrumentation event carrying `event`, `frames`, `id?`, `resumed?`,
+   `unknown?` and `invalid?`; the connector maps it to
+   `InspectorProgress.stream` (`StreamTicks` / `describeStream`). A thousand
+   tokens update one row's summary in place and never evict the timeline.
+4. **NDJSON.** **Deferred.** The package ships SSE framing only; `SseFrameParser`
+   is isolated in `frames.ts` so a future `framing` option or a second transport
+   kind can reuse the stream/resume machinery without changing contracts. No
+   speculative option is published before there is an implementation.

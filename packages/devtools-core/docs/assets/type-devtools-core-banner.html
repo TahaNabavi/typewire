@@ -465,9 +465,9 @@
         <div class="rule"></div>
         <div class="sub">One timeline, any transport.</div>
         <div class="tag">
-          A transport-agnostic core: REST, GraphQL, gRPC, WS and cross-tab sync
-          in one stream, tabs and action tags on rows, a query-cache mirror,
-          and runtime overrides — with
+          A transport-agnostic core: REST, GraphQL, gRPC, WS, SSE and cross-tab
+          sync in one stream, tabs and action tags on rows, stream frame ticks,
+          a query-cache mirror, and runtime overrides — with
           <b style="color: #cbd5e1">zero dependencies</b>.
         </div>
 
@@ -555,7 +555,8 @@
             <div>
               <div class="ttl">Latest-only progress</div>
               <div class="dsc">
-                Live transfers, kept <b>out of</b> the event ring buffer
+                Live transfers and SSE frame ticks, kept <b>out of</b> the event
+                ring buffer
               </div>
             </div>
           </div>

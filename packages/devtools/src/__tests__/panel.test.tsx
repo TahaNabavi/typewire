@@ -504,6 +504,67 @@ describe('TypeDevtools', () => {
     expect(screen.queryByTestId('typewire-progress')).not.toBeInTheDocument()
   })
 
+  it('renders a stream as one row with frame ticks instead of a transfer bar', () => {
+    const bridge = new InspectorBridge()
+    bridge.record(
+      event({
+        kind: 'start',
+        id: 's1',
+        label: 'chat.stream',
+        transport: 'sse',
+      })
+    )
+    bridge.recordProgress('http', 's1', {
+      phase: 'download',
+      loaded: 2,
+      lengthComputable: false,
+      ts: 2,
+      stream: {
+        event: 'token',
+        frames: 2,
+        id: '2',
+        resumed: true,
+      },
+    })
+    render(<TypeDevtools bridge={bridge} defaultOpen />)
+
+    const ticks = screen.getByTestId('typewire-stream')
+    expect(ticks).toHaveAttribute('data-event', 'token')
+    expect(ticks).toHaveAttribute('data-frames', '2')
+    expect(ticks).toHaveTextContent('2 frames · token · id 2 · resumed')
+    expect(screen.queryByTestId('typewire-progress')).not.toBeInTheDocument()
+    expect(screen.getAllByText('chat.stream')).toHaveLength(1)
+
+    fireEvent.click(screen.getByText('chat.stream'))
+    expect(screen.getByTestId('typewire-detail')).toHaveTextContent(
+      '2 frames · token · id 2 · resumed'
+    )
+  })
+
+  it('marks unknown and invalid stream frames in the detail', () => {
+    const bridge = new InspectorBridge()
+    bridge.record(
+      event({
+        kind: 'start',
+        id: 's1',
+        label: 'chat.stream',
+        transport: 'sse',
+      })
+    )
+    bridge.recordProgress('http', 's1', {
+      phase: 'download',
+      loaded: 1,
+      lengthComputable: false,
+      ts: 2,
+      stream: { event: 'custom', frames: 1, unknown: true, invalid: true },
+    })
+    render(<TypeDevtools bridge={bridge} defaultOpen />)
+
+    expect(screen.getByTestId('typewire-stream-summary')).toHaveTextContent(
+      '1 frame · custom · unknown · invalid'
+    )
+  })
+
   it('offers cURL for REST only', () => {
     render(<TypeDevtools bridge={multiWire()} defaultOpen />)
 

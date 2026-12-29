@@ -877,6 +877,31 @@ export type RequestEvent =
       /** Elapsed time from the request's start to this tick (ms). */
       durationMs: number
     }
+  | {
+      /**
+       * One frame from a streaming transport (SSE today), emitted as the
+       * consumer pulls it. Like `progress`, this is high-frequency observational
+       * data and is routed to an inspector's tick channel rather than its event
+       * log.
+       */
+      type: 'stream'
+      requestId: string
+      endpointId: string
+      /** The frame's SSE event name; `"message"` when the server omitted it. */
+      event: string
+      /** Monotonic frame count for this stream, starting at 1. */
+      frames: number
+      /** The frame's event id, when present. */
+      id?: string
+      /** The first frame after a reconnect carries this. */
+      resumed?: boolean
+      /** The event name had no schema in the contract. */
+      unknown?: boolean
+      /** The frame failed its event schema; the stream continues. */
+      invalid?: boolean
+      /** Elapsed time from the request's start to this frame (ms). */
+      durationMs: number
+    }
 
 /**
  * Override

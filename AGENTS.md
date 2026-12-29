@@ -91,6 +91,11 @@ before calling it done.
 - **Peer dependencies for `zod`.** Schemas only compare correctly when every
   package resolves one `zod` instance. Never make it a regular dependency.
 - **`strict: true`** in every package tsconfig, plus `noUncheckedIndexedAccess`.
+- **No rebuild-on-publish hooks.** `changeset publish` publishes packages
+  concurrently, and `tsup` cleans `dist` before rebuilding, so a
+  `prepublishOnly`/`prepack` script that builds can erase a workspace
+  dependency's `.d.ts` mid-build. CI and `pnpm release` build once, before
+  `changeset publish`.
 
 ## Commands
 

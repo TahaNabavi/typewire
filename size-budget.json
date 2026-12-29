@@ -7,9 +7,10 @@
     "justifies the growth, so the increase is reviewed rather than absorbed."
   ],
   "budgets": [
-    { "package": "typefetch", "entry": "dist/index.mjs", "maxGzip": 21500 },
+    { "package": "typefetch", "entry": "dist/index.mjs", "maxGzip": 22500 },
     { "package": "graphql", "entry": "dist/index.mjs", "maxGzip": 5400 },
     { "package": "grpc", "entry": "dist/index.mjs", "maxGzip": 4400 },
+    { "package": "sse", "entry": "dist/index.mjs", "maxGzip": 3800 },
     { "package": "encryption", "entry": "dist/index.mjs", "maxGzip": 2300 },
     { "package": "typesocket", "entry": "dist/index.mjs", "maxGzip": 12300 },
     { "package": "query-core", "entry": "dist/index.mjs", "maxGzip": 9300 },

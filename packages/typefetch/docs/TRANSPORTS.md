@@ -387,8 +387,10 @@ adoption, and none of them are optional at that tier:
 
 - **Streaming** — gRPC server/bidi streaming and GraphQL subscriptions cannot
   return `Promise<T>` and would change `EndpointMethod`. Unary and
-  query/mutation only. A later additive `AsyncIterable` return type, or
-  typesocket, covers those.
+  query/mutation only. **Update:** the additive seam landed in typefetch 2.2.0
+  (`capabilities.streaming`, `TransportDecoded.stream`, `RequestEvent.stream`)
+  and `@tahanabavi/typefetch-sse` is its first adapter; gRPC server streaming
+  can reuse the same seam later.
 - **Typed selection-set inference** from a hand-written document (gql.tada
   style). We generate the document from zod instead — the inverse, and one fewer
   source of truth.

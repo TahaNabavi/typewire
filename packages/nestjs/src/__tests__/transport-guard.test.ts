@@ -2,10 +2,17 @@ import 'reflect-metadata'
 import type { Contracts } from '@tahanabavi/typefetch'
 import '@tahanabavi/typefetch-graphql'
 import '@tahanabavi/typefetch-grpc'
+import '@tahanabavi/typefetch-sse'
 import { z } from 'zod'
 import { GraphQLEndpoint } from '../graphql'
 import { GrpcEndpoint } from '../grpc'
-import { TypeFetchEndpoint, transportOf, isHttpEndpoint } from '../index'
+import { SseEndpoint } from '../sse'
+import {
+  TypeFetchEndpoint,
+  transportOf,
+  isHttpEndpoint,
+  isSseEndpoint,
+} from '../index'
 
 // One contract file, three wires — the shape this whole release exists for.
 const contracts = {
@@ -30,6 +37,13 @@ const contracts = {
       request: z.object({ id: z.string() }),
       response: z.object({ id: z.string() }),
     },
+    watchUser: {
+      transport: 'sse',
+      path: '/users/:id/events',
+      request: z.object({ path: z.object({ id: z.string() }) }),
+      events: { token: z.object({ text: z.string() }) },
+      response: z.void(),
+    },
   },
 } as const satisfies Contracts
 
@@ -38,9 +52,12 @@ describe('transport dispatch', () => {
     expect(transportOf(contracts.user.getUser)).toBe('http')
     expect(transportOf(contracts.user.fetchUser)).toBe('grpc')
     expect(transportOf(contracts.user.queryUser)).toBe('graphql')
+    expect(transportOf(contracts.user.watchUser)).toBe('sse')
 
     expect(isHttpEndpoint(contracts.user.getUser)).toBe(true)
     expect(isHttpEndpoint(contracts.user.fetchUser)).toBe(false)
+    expect(isSseEndpoint(contracts.user.watchUser)).toBe(true)
+    expect(isSseEndpoint(contracts.user.getUser)).toBe(false)
   })
 })
 
@@ -63,6 +80,47 @@ describe('@TypeFetchEndpoint() on a non-http contract', () => {
     expect(() => TypeFetchEndpoint(contracts.user.fetchUser as never)).toThrow(
       /user\.v1\.UserService\/GetUser/
     )
+  })
+
+  it('refuses an SSE endpoint and names @SseEndpoint()', () => {
+    expect(() => TypeFetchEndpoint(contracts.user.watchUser as never)).toThrow(
+      /@SseEndpoint\(\).*typewire-nestjs\/sse/s
+    )
+  })
+})
+
+describe('@SseEndpoint() guard rails', () => {
+  it('refuses an http endpoint and names @TypeFetchEndpoint()', () => {
+    expect(() => SseEndpoint(contracts.user.getUser as never)).toThrow(
+      /serves "sse" endpoints.*GET \/users\/:id.*"http".*@TypeFetchEndpoint\(\)/s
+    )
+  })
+
+  it('refuses a contract with no events', () => {
+    expect(() =>
+      SseEndpoint({
+        ...contracts.user.watchUser,
+        events: {},
+      } as never)
+    ).toThrow(/at least one event schema/)
+  })
+
+  it('refuses an invalid SSE event name', () => {
+    expect(() =>
+      SseEndpoint({
+        ...contracts.user.watchUser,
+        events: { 'bad\nname': z.object({}) },
+      } as never)
+    ).toThrow(/invalid event name/)
+  })
+
+  it('refuses an unsupported method', () => {
+    expect(() =>
+      SseEndpoint({
+        ...contracts.user.watchUser,
+        method: 'DELETE',
+      } as never)
+    ).toThrow(/supports "GET" and "POST"/)
   })
 })
 

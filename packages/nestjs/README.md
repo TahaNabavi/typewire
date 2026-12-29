@@ -2,7 +2,7 @@
 
 ![typewire-nestjs — same contracts on the server: contract-bound routes, request/response validation, permission guard](./docs/assets/typewire-nestjs-banner.png)
 
-NestJS integration for the [TypeWire](https://github.com/TahaNabavi/typewire) ecosystem — bind handlers and validate **request input** and **response output** on the backend using the **exact same contracts** your frontend consumes, over **every wire the client speaks**: REST/HTTP, gRPC (Connect JSON), GraphQL, and typesocket WebSocket gateways. Contracts accept any Standard Schema validator; Zod remains the default.
+NestJS integration for the [TypeWire](https://github.com/TahaNabavi/typewire) ecosystem — bind handlers and validate **request input** and **response output** on the backend using the **exact same contracts** your frontend consumes, over **every wire the client speaks**: REST/HTTP, gRPC (Connect JSON), GraphQL, typesocket WebSocket gateways, and Server-Sent Events (SSE). Contracts accept any Standard Schema validator; Zod remains the default.
 
 One contract file. The client validates on the way out; typewire-nestjs validates on the way in — and guarantees your handlers return exactly what the contract promises, whichever protocol carried it.
 
@@ -37,6 +37,7 @@ Every non-HTTP wire ships behind its own entry point, so an HTTP-only app instal
 | `@tahanabavi/typewire-nestjs/grpc`    | `@tahanabavi/typefetch-grpc`                    |
 | `@tahanabavi/typewire-nestjs/graphql` | `@tahanabavi/typefetch-graphql`                 |
 | `@tahanabavi/typewire-nestjs/socket`  | `@nestjs/websockets` + `@tahanabavi/typesocket` |
+| `@tahanabavi/typewire-nestjs/sse`     | `@tahanabavi/typefetch-sse`                     |
 
 ## Quick start
 
@@ -162,8 +163,9 @@ vendor implements it.
 ## Every wire the client speaks
 
 typefetch v2 made the transport pluggable: one client, one contract file, and
-`transport: "grpc"` or `transport: "graphql"` on the endpoints that need it.
-This package serves all of them, plus typesocket gateways.
+`transport: "grpc"`, `transport: "graphql"` or `transport: "sse"` on the
+endpoints that need it. This package serves all of them, plus typesocket
+gateways.
 
 Each wire is bound by its own decorator from its own entry point — the mirror of
 the client, where an adapter is _registered_ at the setup site rather than
@@ -176,6 +178,7 @@ are on.
 | nothing, or `transport: "http"` | `@TypeFetchEndpoint()` | `@tahanabavi/typewire-nestjs` | —                               |
 | `transport: "grpc"`             | `@GrpcEndpoint()`      | `…/typewire-nestjs/grpc`      | `@tahanabavi/typefetch-grpc`    |
 | `transport: "graphql"`          | `@GraphQLEndpoint()`   | `…/typewire-nestjs/graphql`   | `@tahanabavi/typefetch-graphql` |
+| `transport: "sse"`              | `@SseEndpoint()`       | `…/typewire-nestjs/sse`       | `@tahanabavi/typefetch-sse`     |
 | a typesocket event              | `@SocketEvent()`       | `…/typewire-nestjs/socket`    | `@nestjs/websockets`            |
 
 Every peer above is one you already have: `@tahanabavi/typefetch-grpc` is what
@@ -193,8 +196,9 @@ user.v1.UserService/GetUser is declared for "grpc". Bind it with
 
 Everything below the transport is shared. Guards (including the permission
 guard), interceptors, request validation against `request` and response
-validation against `response` work identically on all four — only the wire
-differs, which is the whole claim of the transport seam.
+validation against `response` work identically on every wire — only the wire
+differs, which is the whole claim of the transport seam. An SSE route validates
+each frame against its event schema instead of one terminal `response` body.
 
 ## gRPC — Connect JSON, no protobuf
 
@@ -422,6 +426,88 @@ error object sent there would arrive as a _malformed ack_ rather than as the
 rejection it is. An event whose failures the caller must handle should say so in
 its contract: `ack: z.discriminatedUnion("ok", [ … ])`, the same rule that
 governs `errors` on an HTTP endpoint.
+
+## Server-Sent Events (SSE)
+
+`@SseEndpoint()` binds a `transport: "sse"` contract to a Nest SSE route — the
+server mirror of `@tahanabavi/typefetch-sse`'s `sseStream()`. The route comes
+from the contract (`path`, plus optional `method: "GET" | "POST"`, default GET)
+and is always answered with HTTP `200`, never Nest's POST default `201`.
+
+```ts
+import { Controller } from '@nestjs/common'
+import { ContractInput, InferRequest } from '@tahanabavi/typewire-nestjs'
+import {
+  SseEndpoint,
+  SseLastEventId,
+  type InferSseFrames,
+} from '@tahanabavi/typewire-nestjs/sse'
+import type { Contracts } from '@tahanabavi/typefetch'
+
+const contracts = {
+  chat: {
+    stream: {
+      transport: 'sse',
+      method: 'POST',
+      path: '/chat/:id/stream',
+      request: z.object({
+        path: z.object({ id: z.string() }),
+        body: z.object({ prompt: z.string() }),
+      }),
+      events: {
+        token: z.object({ text: z.string() }),
+        done: z.object({ reason: z.enum(['stop', 'length']) }),
+      },
+      response: z.void(),
+    },
+  },
+} as const satisfies Contracts
+
+@Controller()
+export class ChatController {
+  @SseEndpoint(contracts.chat.stream)
+  async *stream(
+    @ContractInput() input: InferRequest<typeof contracts.chat.stream>,
+    @SseLastEventId() lastEventId?: string
+  ): AsyncIterable<InferSseFrames<typeof contracts.chat.stream>> {
+    if (lastEventId) {
+      // decide where a resumed stream picks up
+    }
+    yield { event: 'token', data: { text: 'Hel' }, id: '1' }
+    yield { event: 'token', data: { text: 'lo' }, id: '2' }
+    yield { event: 'done', data: { reason: 'stop' }, id: '3' }
+  }
+}
+```
+
+The handler may return an `AsyncIterable` (an async generator is simplest), an
+RxJS `Observable`, an array, or a promise of any of them. Each frame is shaped
+`{ event, data, id?, retry?, comment? }`:
+
+- **Known events** validate against `events[event]` — undeclared fields are
+  stripped, exactly like HTTP response validation — and are JSON-encoded.
+- **Unknown event names or invalid `data`** throw a
+  `ContractResponseViolationException` (500), and malformed `id` / `retry` /
+  `comment` metadata is rejected the same way; a drifted frame never reaches the
+  wire.
+- **Comment-only frames** (`{ comment: 'heartbeat' }`) emit an SSE comment line
+  with no event, resetting the client's idle timer.
+- **Resume** is explicit: `@SseLastEventId()` returns the incoming
+  `Last-Event-ID` header (or `undefined` on a fresh connection) so the handler
+  decides where to continue. The client reconnects automatically.
+
+Request validation is identical to HTTP — structured `path`, `query`, `body` and
+declared `headers` against `request`, with `@ContractInput()` giving the
+validated value, plus guards and permissions. Response-side HTTP machinery does
+not apply: `@SseEndpoint()` is exempt from the response envelope and skips
+terminal response validation and encryption because there is no single body.
+It already implies `@SkipEnvelope()`, `@UseContract()` and
+`@UseInterceptors(SseTransformInterceptor)`.
+
+`SseTransformInterceptor` is what turns handler frames into Nest SSE messages
+and is exported for manual wiring. The entry also exports `SseEndpoint`,
+`SseLastEventId`, and the types `SseContractEndpoint`, `SseEndpointOptions`,
+`SseOutFrame` and `InferSseFrames`.
 
 ## Non-JSON responses (`responseType`)
 
@@ -887,6 +973,16 @@ Options: `bearerAuth` (default on), `includeValidationError` (default on), `serv
 | `GraphqlException`                                                   | exception | Throw a specific `extensions.code`                               |
 | `ContractGraphQLRegistry` / `ContractGraphQLDispatcher`              | services  | The operation index and the request pipeline                     |
 | `toGraphqlError` / `graphqlCodeFromStatus` / `statusFromGraphqlCode` | functions | The mapping rules                                                |
+
+### `@tahanabavi/typewire-nestjs/sse`
+
+| Export                                                         | Kind             | Purpose                                                       |
+| -------------------------------------------------------------- | ---------------- | ------------------------------------------------------------- |
+| `SseEndpoint`                                                  | decorator        | Bind a `transport: "sse"` contract route with frame validation |
+| `SseTransformInterceptor`                                      | interceptor      | Validate handler frames and convert them to SSE messages      |
+| `SseLastEventId`                                               | param decorator  | Read the incoming `Last-Event-ID` header on a resume          |
+| `SseContractEndpoint` / `SseEndpointOptions`                   | types            | SSE contract and decorator option shapes                      |
+| `SseOutFrame` / `InferSseFrames`                               | types            | Frame union a handler may yield for an endpoint               |
 
 ### `@tahanabavi/typewire-nestjs/socket`
 

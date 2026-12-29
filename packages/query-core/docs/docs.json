@@ -28,6 +28,12 @@
       "sections": ["Writing"]
     },
     {
+      "slug": "streams",
+      "title": "Streams",
+      "readme": true,
+      "sections": ["Streams"]
+    },
+    {
       "slug": "adapters",
       "title": "Adapters",
       "readme": true,

@@ -347,6 +347,11 @@
         background: rgba(232, 121, 249, 0.12);
         box-shadow: inset 0 0 0 1px rgba(232, 121, 249, 0.22);
       }
+      .proto.sse {
+        color: #5eead4;
+        background: rgba(45, 212, 191, 0.12);
+        box-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.22);
+      }
 
       .ep {
         color: #c7d3e6;
@@ -502,7 +507,7 @@
         <div class="tag">
           Method, path and any Standard Schema in one object —
           <code>typefetch</code> generates the client, validates both
-          directions, and reaches HTTP, gRPC and GraphQL through the same
+          directions, and reaches HTTP, gRPC, GraphQL and SSE through the same
           pipeline.
         </div>
 
@@ -570,8 +575,8 @@
             <div>
               <div class="ttl">Transports are pluggable</div>
               <div class="dsc">
-                HTTP built in · <code>gRPC</code> and <code>GraphQL</code> as
-                optional packages, one <code>onError</code>
+                HTTP built in · <code>gRPC</code>, <code>GraphQL</code> and
+                <code>SSE</code> as optional packages, one <code>onError</code>
               </div>
             </div>
           </div>
@@ -632,6 +637,11 @@
               <span class="proto gql">GraphQL</span
               ><span class="ep"><span class="ns">user.</span>userProfile</span
               ><span class="kindb">query · user</span>
+            </div>
+            <div class="row">
+              <span class="proto sse">SSE</span
+              ><span class="ep"><span class="ns">chat.</span>stream</span
+              ><span class="kindb">POST · 3 frames</span>
             </div>
           </div>
           <div class="unify">

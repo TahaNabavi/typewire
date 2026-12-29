@@ -48,6 +48,8 @@ export function transportColor(palette: Palette, transport: string): string {
       return palette.graphql
     case 'grpc':
       return palette.grpc
+    case 'sse':
+      return palette.sse
     case 'sync':
       return palette.sync
     default:
@@ -147,9 +149,15 @@ export function Timeline({
                     : `${entry.durationMs}ms`}
                 </span>
               </button>
-              {entry.progress && (
-                <ProgressBar progress={entry.progress} motionOk={motionOk} />
-              )}
+              {entry.progress &&
+                (entry.progress.stream ? (
+                  <StreamTicks
+                    progress={entry.progress}
+                    motionOk={motionOk}
+                  />
+                ) : (
+                  <ProgressBar progress={entry.progress} motionOk={motionOk} />
+                ))}
             </li>
           ))
         )}
@@ -272,9 +280,14 @@ function Detail({
         </Field>
       )}
       {entry.progress && (
-        <Field label="transfer" palette={palette}>
+        <Field
+          label={entry.progress.stream ? 'stream' : 'transfer'}
+          palette={palette}
+        >
           <span style={{ color: palette.textMuted }}>
-            {describeProgress(entry.progress)}
+            {entry.progress.stream
+              ? describeStream(entry.progress.stream)
+              : describeProgress(entry.progress)}
           </span>
         </Field>
       )}
@@ -299,6 +312,70 @@ function Detail({
  * total — so that case gets a moving indeterminate bar rather than a bar stuck
  * at zero, which would read as a stall.
  */
+/**
+ * A live stream, drawn under its row.
+ *
+ * One row per stream: the frame count and latest event name update in place as
+ * frames arrive, so a thousand tokens never evict the timeline.
+ */
+function StreamTicks({
+  progress,
+  motionOk,
+}: {
+  progress: InspectorProgress
+  motionOk: boolean
+}) {
+  const { palette } = useChrome()
+  const stream = progress.stream
+  if (!stream) return null
+  return (
+    <div
+      data-testid="typewire-stream"
+      data-event={stream.event}
+      data-frames={stream.frames}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8,
+        padding: '4px 10px 6px',
+        fontSize: 11,
+        color: palette.textMuted,
+        borderTop: `1px solid ${palette.borderSubtle}`,
+      }}
+    >
+      <span
+        style={{
+          width: 6,
+          height: 6,
+          borderRadius: '50%',
+          background: stream.invalid
+            ? palette.error
+            : stream.unknown
+              ? palette.pending
+              : palette.sse,
+          animation: motionOk ? ANIM.pulse : undefined,
+        }}
+      />
+      <span data-testid="typewire-stream-summary">
+        {describeStream(stream)}
+      </span>
+    </div>
+  )
+}
+
+/** e.g. `3 frames · token · id 7 · resumed`. */
+function describeStream(
+  stream: NonNullable<InspectorProgress['stream']>
+): string {
+  const count = `${stream.frames} ${stream.frames === 1 ? 'frame' : 'frames'}`
+  const parts = [count, stream.event]
+  if (stream.id !== undefined) parts.push(`id ${stream.id}`)
+  if (stream.resumed) parts.push('resumed')
+  if (stream.unknown) parts.push('unknown')
+  if (stream.invalid) parts.push('invalid')
+  return parts.join(' · ')
+}
+
 function ProgressBar({
   progress,
   motionOk,
