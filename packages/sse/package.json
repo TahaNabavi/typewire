@@ -1,6 +1,6 @@
 {
   "name": "@tahanabavi/typefetch-sse",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": false,
   "description": "Server-Sent Events transport for TypeFetch contracts — typed events, resumable streams and backpressure, with zero runtime dependencies.",
   "author": {
