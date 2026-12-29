@@ -88,6 +88,27 @@ export interface InspectorProgress {
   lengthComputable: boolean
   /** When this tick was recorded (ms). */
   ts: number
+  /**
+   * Present when the "transfer" is an SSE/HTTP stream: one row for the whole
+   * stream, with its latest frame summarised here instead of bytes.
+   */
+  stream?: InspectorStreamProgress
+}
+
+/** The latest frame of a live stream, carried on the progress channel. */
+export interface InspectorStreamProgress {
+  /** The latest frame's event name. */
+  event: string
+  /** Frames delivered so far. */
+  frames: number
+  /** The latest frame's id, when the server sent one. */
+  id?: string
+  /** The latest frame was the first after a reconnect. */
+  resumed?: boolean
+  /** The latest frame's event name had no schema in the contract. */
+  unknown?: boolean
+  /** The latest frame failed its event schema. */
+  invalid?: boolean
 }
 
 /**
@@ -292,6 +313,18 @@ export type TypeFetchRequestEvent =
       total?: number
       percent?: number
       lengthComputable: boolean
+      durationMs: number
+    }
+  | {
+      type: 'stream'
+      requestId: string
+      endpointId: string
+      event: string
+      frames: number
+      id?: string
+      resumed?: boolean
+      unknown?: boolean
+      invalid?: boolean
       durationMs: number
     }
 

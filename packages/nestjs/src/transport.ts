@@ -29,6 +29,22 @@ export function isHttpEndpoint(
   return transportOf(endpoint) === 'http'
 }
 
+/** Narrows to an SSE endpoint: an HTTP request carrying a stream of events. */
+export function isSseEndpoint(endpoint: AnyEndpointDefZ): boolean {
+  return transportOf(endpoint) === 'sse'
+}
+
+/**
+ * Whether the wire carries an HTTP request split into `{ path, query, body,
+ * headers }`. HTTP and SSE both do: an SSE call is a plain HTTP request, only
+ * the response is a stream instead of one decoded value. gRPC and GraphQL
+ * carry a single message, so they do not.
+ */
+export function usesHttpRequestParts(endpoint: AnyEndpointDefZ): boolean {
+  const transport = transportOf(endpoint)
+  return transport === 'http' || transport === 'sse'
+}
+
 /**
  * Which decorator serves each transport, named so a mismatch says what to do
  * rather than only what went wrong.
@@ -41,6 +57,7 @@ export function isHttpEndpoint(
  */
 const SERVED_BY: Record<string, string> = {
   http: '`@TypeFetchEndpoint()` from "@tahanabavi/typewire-nestjs"',
+  sse: '`@SseEndpoint()` from "@tahanabavi/typewire-nestjs/sse"',
   grpc: '`@GrpcEndpoint()` from "@tahanabavi/typewire-nestjs/grpc"',
   graphql: '`@GraphQLEndpoint()` from "@tahanabavi/typewire-nestjs/graphql"',
 }
@@ -85,8 +102,9 @@ export function assertTransport(
 export function describeContractRoute(endpoint: AnyEndpointDefZ): string {
   const any = endpoint as Record<string, unknown>
 
-  if (typeof any.method === 'string' && typeof any.path === 'string') {
-    return `${any.method} ${any.path}`
+  if (typeof any.path === 'string') {
+    const method = typeof any.method === 'string' ? any.method : 'GET'
+    return `${method} ${any.path}`
   }
   if (typeof any.service === 'string' && typeof any.rpc === 'string') {
     return `${any.service}/${any.rpc}`

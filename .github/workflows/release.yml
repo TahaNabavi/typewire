@@ -43,6 +43,11 @@ jobs:
       - name: Test
         run: pnpm -r test
 
+      # `changeset publish` runs package publishes concurrently (up to 10). Never
+      # add a prepublishOnly/prepack script that rebuilds dist: tsup cleans the
+      # folder first, so a dependency's declarations can disappear while a
+      # dependent is building its own d.ts. The steps above build once, before
+      # publishing, for this reason.
       - name: Create Release Pull Request or Publish to npm
         id: changesets
         uses: changesets/action@v1

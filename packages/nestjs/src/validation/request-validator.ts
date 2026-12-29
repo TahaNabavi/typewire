@@ -1,6 +1,9 @@
 import type { AnyEndpointDefZ, AnySchema } from '@tahanabavi/typefetch'
 import { ContractValidationException, formatZodIssues } from '../exceptions'
-import { isHttpEndpoint } from '../transport'
+import {
+  isHttpEndpoint,
+  usesHttpRequestParts,
+} from '../transport'
 import type { ParsedContractRequest } from '../types'
 import { coerceInput } from './coerce'
 import { safeValidate } from './validate'
@@ -52,14 +55,18 @@ export function validateRequest(
   // reach a field through it.
   const requestSchema = endpoint.request
 
-  if (!isHttpEndpoint(endpoint)) {
+  if (!usesHttpRequestParts(endpoint)) {
     // No `body.` prefix on the issue paths: on a wire with one message there is
     // no body to distinguish from a path or a query, and `body.id` would name a
     // part of the request that does not exist.
     return validateFlat(requestSchema, raw, options, false)
   }
 
-  const formData = endpoint.bodyType === 'form-data'
+  // SSE calls are HTTP requests, so their path/query/body/headers validate with
+  // the same structured split as HTTP. Multipart upload is HTTP-only.
+  const formData = isHttpEndpoint(endpoint)
+    ? endpoint.bodyType === 'form-data'
+    : false
   if (isStructuredRequestSchema(endpoint.request)) {
     return validateStructured(endpoint.request, raw, options, formData)
   }

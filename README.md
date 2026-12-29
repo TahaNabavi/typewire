@@ -41,6 +41,7 @@ the types can't drift from what's validated at runtime. Everything ships under t
 | [`@tahanabavi/typefetch`](./packages/typefetch)              | 📦 `2.0.0` | Strongly-typed **contract client** with pluggable transports — middleware, retries, mock mode, typed errors, normalized error kinds. **Zero runtime dependencies.**        |
 | [`@tahanabavi/typefetch-graphql`](./packages/graphql)        | 📦 `0.1.0` | **GraphQL** transport — selection sets generated from your Zod `response` schema, so they cannot drift.                                                                    |
 | [`@tahanabavi/typefetch-grpc`](./packages/grpc)              | 📦 `0.1.0` | **gRPC** transport — Connect unary JSON by default, binary grpc-web behind a codec seam, no protobuf runtime.                                                              |
+| [`@tahanabavi/typefetch-sse`](./packages/sse)                | 🚧 `0.1.0` | **SSE** transport — typed Server-Sent Events over `fetch`: a schema per event name, async iteration, resume by `Last-Event-ID`. **Zero runtime dependencies.**           |
 | [`@tahanabavi/typefetch-encryption`](./packages/encryption)  | 📦 `0.1.0` | Field-level **encryption** middleware (AES · DES · RSA · Base64 · custom).                                                                                                 |
 | [`@tahanabavi/typewire-cli`](./packages/cli)                 | 📦 `0.1.0` | The **`typewire` CLI** — project-detecting `init` wizard, contract test runner, endpoint listing, one `typewire.config.ts` for every package.                              |
 | [`@tahanabavi/typesocket`](./packages/typesocket)            | 📦 `2.2.0` | Contract-driven **Socket.IO / WebSocket** client — direction-tagged events, validated acks, middleware, queued emits, instrumentation.                                     |
@@ -57,7 +58,7 @@ Every package in the table is published or queued for publication, and the
 workspace version never trails the registry version, which is what `pnpm verify`
 and the site's registry check assert rather than claim.
 
-> `typefetch-sse`, `typewire-offline` and more are on the
+> `typewire-offline` and more are on the
 > [roadmap](#roadmap), each specified before it is built.
 
 ## Quick start
@@ -283,7 +284,7 @@ Every PR that changes a package's source must include a changeset.
 - [x] **query-core seams** — `gate` · `sources` · `updatedAt` · `reason`: four additive hooks, no behaviour change, that unblock the two packages below. [`docs/SYNC.md`](./docs/SYNC.md) §9
 - [x] **`typewire-sync`** — cross-tab coordination: mirrored cache writes, cross-tab single-flight, and one leader tab owning the socket. [`docs/SYNC.md`](./docs/SYNC.md) · [release notes](./packages/sync/docs/releases/v0.1.0.md)
 - [x] **Standard Schema** — accept any Standard Schema validator (Zod 4, Valibot, ArkType, Effect) wherever a contract takes a schema, with zod still the default. S1–S4 shipped in the 2.1.0 family; S5 (the `/zod` subpath and optional peer) rides typefetch v3. Design in [`docs/SCHEMA.md`](./docs/SCHEMA.md)
-- [ ] **`typefetch-sse`** — typed Server-Sent Events and HTTP streaming: a schema per event name, `AsyncIterable` responses, resume by `Last-Event-ID`. Design in [`docs/SSE.md`](./docs/SSE.md)
+- [x] **`typefetch-sse`** — typed Server-Sent Events and HTTP streaming: a schema per event name, `AsyncIterable` responses, resume by `Last-Event-ID`. [`docs/SSE.md`](./docs/SSE.md) · [release notes](./packages/sse/docs/releases/v0.1.0.md)
 - [ ] **`typewire-offline`** — a persisted cache and a durable mutation outbox that survives a reload and replays in order on reconnect. Design in [`docs/OFFLINE.md`](./docs/OFFLINE.md)
 - [ ] `typewire snapshot` + `diff` — breaking-change detection against a committed API-surface lockfile
 - [ ] `typewire lint` · `doctor` · `explain` · `mock` · `generate openapi`

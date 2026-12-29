@@ -21,6 +21,11 @@
       "import": "./dist/graphql/index.mjs",
       "require": "./dist/graphql/index.js"
     },
+    "./sse": {
+      "types": "./dist/sse/index.d.ts",
+      "import": "./dist/sse/index.mjs",
+      "require": "./dist/sse/index.js"
+    },
     "./socket": {
       "types": "./dist/socket/index.d.ts",
       "import": "./dist/socket/index.mjs",
@@ -40,8 +45,7 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
-    "typecheck": "tsc --noEmit",
-    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+    "typecheck": "tsc --noEmit"
   },
   "keywords": [
     "typewire",
@@ -60,6 +64,8 @@
     "full-stack",
     "end-to-end-typesafety",
     "grpc",
+    "sse",
+    "server-sent-events",
     "connect-rpc",
     "graphql",
     "socket.io",
@@ -74,6 +80,7 @@
     "@tahanabavi/typefetch": "^2.0.0",
     "@tahanabavi/typefetch-graphql": ">=0.1.0",
     "@tahanabavi/typefetch-grpc": ">=0.1.0",
+    "@tahanabavi/typefetch-sse": ">=0.1.0",
     "@tahanabavi/typesocket": "^2.0.0",
     "crypto-js": "^4.0.0",
     "node-forge": "^1.0.0",
@@ -92,6 +99,9 @@
       "optional": true
     },
     "@tahanabavi/typefetch-grpc": {
+      "optional": true
+    },
+    "@tahanabavi/typefetch-sse": {
       "optional": true
     },
     "@tahanabavi/typesocket": {
@@ -116,6 +126,7 @@
     "@tahanabavi/typefetch": "workspace:*",
     "@tahanabavi/typefetch-graphql": "workspace:*",
     "@tahanabavi/typefetch-grpc": "workspace:*",
+    "@tahanabavi/typefetch-sse": "workspace:*",
     "@tahanabavi/typesocket": "workspace:*",
     "@types/crypto-js": "^4.2.2",
     "@types/node": "^24.0.0",
@@ -162,6 +173,9 @@
       ],
       "graphql": [
         "./dist/graphql/index.d.ts"
+      ],
+      "sse": [
+        "./dist/sse/index.d.ts"
       ],
       "socket": [
         "./dist/socket/index.d.ts"

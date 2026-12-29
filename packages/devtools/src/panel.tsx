@@ -60,7 +60,7 @@ type Size = 'normal' | 'large' | 'full'
  * adapter — sorts after these, alphabetically, so the row of chips stays stable
  * as traffic arrives instead of reordering itself under the cursor.
  */
-const TRANSPORT_ORDER = ['http', 'graphql', 'grpc', 'ws', 'sync']
+const TRANSPORT_ORDER = ['http', 'graphql', 'grpc', 'sse', 'ws', 'sync']
 
 const SIZES: Record<Size, { width: string; height: string }> = {
   normal: {

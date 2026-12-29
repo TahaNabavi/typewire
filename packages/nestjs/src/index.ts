@@ -6,6 +6,7 @@ export {
   assertTransport,
   describeContractRoute,
   isHttpEndpoint,
+  isSseEndpoint,
   transportOf,
 } from './transport'
 export {

@@ -3,8 +3,8 @@
 ![type-devtools-core — transport-agnostic inspector bridge: one timeline for HTTP and WS, with runtime overrides](./docs/assets/type-devtools-core-banner.png)
 
 The **transport-agnostic** core the TypeWire inspector is built on: one timeline
-for REST, GraphQL, gRPC **and** WebSocket, a runtime override registry, and a
-live mirror of a query cache. Headless and **dependency-free** — it stores
+for REST, GraphQL, gRPC, SSE **and** WebSocket, a runtime override registry, and
+a live mirror of a query cache. Headless and **dependency-free** — it stores
 generic events and types every client structurally, so it imports neither
 typefetch nor typesocket nor the query engine.
 
@@ -32,7 +32,7 @@ import {
 } from '@tahanabavi/type-devtools-core'
 
 const bridge = new InspectorBridge() // { limit } — default 500 events
-connectTypeFetch(apiClient, bridge, { tab: sync.tabs.tabId }) // typefetch: REST, GraphQL, gRPC
+connectTypeFetch(apiClient, bridge, { tab: sync.tabs.tabId }) // typefetch: REST, GraphQL, gRPC, SSE
 connectTypeSocket(socketClient, bridge, { tab: sync.tabs.tabId }) // typesocket: WebSocket
 connectSync(sync, bridge) // typewire-sync: mirror / hint / lock / leader
 
@@ -55,7 +55,7 @@ being the same thing:
 |             | means                                                                                  | on an entry                         |
 | ----------- | -------------------------------------------------------------------------------------- | ----------------------------------- |
 | `source`    | which **client** produced it — `http` (typefetch) or `ws` (typesocket)                 | always present                      |
-| `transport` | which **wire** carried it — `http`, `graphql`, `grpc`, or a third-party adapter's name | present when the client reports one |
+| `transport` | which **wire** carried it — `http`, `graphql`, `grpc`, `sse`, or a third-party adapter's name | present when the client reports one |
 | `tab`       | which **browser tab** produced it — the sync layer's runtime axis                      | present when the event reports one  |
 | `tags`      | free-form chips for a row — sync actions, direction, policy outcome, custom labels      | present when a connector/event adds some |
 
@@ -115,6 +115,18 @@ Both stores publish through the one `subscribe`, so a panel binds either or both
 An entry's progress is released the moment its call concludes, which is what
 keeps the map bounded over a long session.
 
+### Stream frame ticks
+
+SSE streams reuse the same latest-only progress channel rather than appending
+frame rows to the event log. `connectTypeFetch` maps each typefetch `stream`
+instrumentation event to `recordProgress('http', requestId, { phase: 'download',
+loaded: frames, lengthComputable: false, stream: { event, frames, id?, resumed?,
+unknown?, invalid? } })`. One stream therefore has one timeline row; its
+`InspectorProgress.stream` (`InspectorStreamProgress`) carries the latest
+frame's event name, frame count, id and flags, while the row's start/success/
+error lifecycle still comes from the normal typefetch events. A thousand tokens
+update one summary in place and never evict the ring buffer.
+
 ## Overrides
 
 The override registry steers **every future call** of an endpoint/event — no code
@@ -157,8 +169,8 @@ dependency on the query engine.
 `InspectorBridge` · `selectEntries` · `connectTypeFetch` · `connectTypeSocket` ·
 `connectSync` · `QueryInspector` · `connectQueryClient`, plus the
 `InspectorEvent` / `InspectorEntry` / `InspectorOverride` / `InspectorProgress` /
-`ConnectorOptions` / `SyncEventLike` / `SyncLike` / `SyncMessageLike` /
-`QuerySnapshot` / `QueryInspectorSnapshot` types.
+`InspectorStreamProgress` / `ConnectorOptions` / `SyncEventLike` / `SyncLike` /
+`SyncMessageLike` / `QuerySnapshot` / `QueryInspectorSnapshot` types.
 
 ## License
 

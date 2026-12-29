@@ -7,6 +7,7 @@ export default defineConfig({
     // the peer dependency another wire needs.
     'grpc/index': 'src/grpc/index.ts',
     'graphql/index': 'src/graphql/index.ts',
+    'sse/index': 'src/sse/index.ts',
     'socket/index': 'src/socket/index.ts',
   },
   format: ['cjs', 'esm'],
@@ -22,6 +23,7 @@ export default defineConfig({
     '@tahanabavi/typefetch',
     '@tahanabavi/typefetch-graphql',
     '@tahanabavi/typefetch-grpc',
+    '@tahanabavi/typefetch-sse',
     '@tahanabavi/typesocket',
     'crypto-js',
     'node-forge',

@@ -139,6 +139,21 @@ const send = client.watchMutation(socket.modules.chat.sendMessage)
   `reason` (`"gc"` vs `"explicit"`). The hooks a sync or offline adapter needs,
   all zero-cost when unused.
 
+## Streams
+
+**A stream is not a query.** Query-core caches one value per endpoint + input;
+an SSE endpoint's answer is an open connection and a sequence of frames. Caching
+the stream object would cache a live handle, and folding frames into a cached
+"accumulated value" would make the cache own application state (a chat
+transcript, a job log) whose update rules belong to the app.
+
+So streams are **out of scope** for query-core: call
+[`sseStream()`](../sse) directly and keep the accumulated result in your own
+state, keyed however your UI needs it. You still get query-core for every
+request/response endpoint around it — invalidating the history query after a
+stream's `done` frame is an ordinary `invalidateQueries` call. A `reduce`-style
+helper is deferred until a real example justifies its API.
+
 ## Adapters
 
 - [`@tahanabavi/typefetch-react`](../react) — `useQuery` / `useMutation` /

@@ -89,6 +89,24 @@ export function connectTypeFetch(
             ts: Date.now(),
           })
           return
+        case 'stream':
+          // A stream is one row; each frame updates that row's tick, keeping the
+          // event log to start/success/error like any other call.
+          bridge.recordProgress('http', event.requestId, {
+            phase: 'download',
+            loaded: event.frames,
+            lengthComputable: false,
+            ts: Date.now(),
+            stream: {
+              event: event.event,
+              frames: event.frames,
+              ...(event.id !== undefined ? { id: event.id } : {}),
+              ...(event.resumed ? { resumed: true } : {}),
+              ...(event.unknown ? { unknown: true } : {}),
+              ...(event.invalid ? { invalid: true } : {}),
+            },
+          })
+          return
       }
     },
     resolveOverride: (endpointId) => {

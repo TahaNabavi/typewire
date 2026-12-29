@@ -3,7 +3,7 @@
 ![type-devtools — the React inspector panel: timeline, query cache, override editor, colored JSON tree](./docs/assets/type-devtools-banner.png)
 
 A React inspector panel for the TypeWire ecosystem. One timeline for **REST,
-GraphQL, gRPC and WebSocket** traffic, a live **query cache** view, a runtime
+GraphQL, gRPC, WebSocket and SSE** traffic, a live **query cache** view, a runtime
 **override editor**, and a **settings** tab — dropped into your app as a single
 component.
 
@@ -68,9 +68,9 @@ across labels, payloads, error kinds, transports, tabs _and_ tags, and **pause**
 to freeze the stream while you read. Select a row for the full input / output /
 error.
 
-Since typefetch grew a transport registry, one client speaks REST, GraphQL and
-gRPC — so the badge shows `http` / `graphql` / `grpc` / `ws` / `sync`, and the
-wire filter is built from the traffic that actually arrived. An app that speaks
+Since typefetch grew a transport registry, one client speaks REST, GraphQL,
+gRPC and SSE — so the badge shows `http` / `graphql` / `grpc` / `sse` / `ws` /
+`sync`, and the wire filter is built from the traffic that actually arrived. An app that speaks
 one wire never sees a filter it can't use; an app that registers a transport of
 its own gets a badge for it without a change in here.
 
@@ -92,6 +92,12 @@ under its row and an `↑ 62% · 1.2 MB / 2.0 MB` readout in the detail. Chunked
 responses report no total, so those get a moving indeterminate bar rather than
 one stuck at zero. Progress is stored latest-only, outside the event log — a
 single large upload would otherwise evict a whole session's history.
+
+**Stream frame ticks.** An SSE stream is one row, updated in place as frames
+arrive: a dot and summary under the row show the latest event, frame count,
+id, and markers for `resumed`, `unknown` or `invalid` frames (`3 frames · token
+· id 7 · resumed`). Like transfer progress, frames never enter the event log —
+a thousand tokens update one summary instead of flooding the timeline.
 
 **Override editor.** The override engine was always wired through the bridge and
 both connectors — now it's buttons. From a selected row: **force an error**, add

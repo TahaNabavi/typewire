@@ -1,0 +1,38 @@
+{
+  "$schema": "../../../docs/docs.schema.json",
+  "documentsVersion": "0.0.0",
+  "summary": "Typed Server-Sent Events transport for TypeFetch contracts: one schema per event, async iteration, and resume by Last-Event-ID.",
+  "pages": [
+    {
+      "slug": "overview",
+      "title": "Overview",
+      "readme": true,
+      "intro": true,
+      "sections": ["Why fetch, not EventSource"]
+    },
+    {
+      "slug": "quick-start",
+      "title": "Quick start",
+      "readme": true,
+      "sections": ["Install", "Quick start"]
+    },
+    {
+      "slug": "contract",
+      "title": "The contract",
+      "readme": true,
+      "sections": ["The contract", "Consuming frames"]
+    },
+    {
+      "slug": "resume",
+      "title": "Resume and timeouts",
+      "readme": true,
+      "sections": ["Resume and idle timeouts", "Failure modes"]
+    },
+    {
+      "slug": "api",
+      "title": "API reference",
+      "readme": true,
+      "sections": ["API reference", "Examples & release notes", "License"]
+    }
+  ]
+}

@@ -38,7 +38,8 @@ const user = await api.user.getUser({
 - Stable endpoint identifiers and contract metadata on every generated method
 - Runtime instrumentation with structured request lifecycle events
 - Per-request runtime overrides for mock, error, latency, and schema swapping
-- Pluggable transports — HTTP built in, gRPC and GraphQL as optional packages
+- Pluggable transports — HTTP built in, gRPC, GraphQL and SSE as optional packages
+- Streaming seam — adapters can return frames via `AsyncIterable` and emit frame ticks from instrumentation
 - Normalized error taxonomy (`RichError.kind`) shared across every transport
 - Zero runtime dependencies
 - Field-level encryption middleware (optional package)
@@ -49,6 +50,30 @@ const user = await api.user.getUser({
 - Markdown, HTML, and JSON test reports
 - CLI commands for project setup, endpoint listing, API testing, and release documentation (optional package)
 - Versioned release documentation under `docs/releases`
+
+---
+
+## What's New in v2.2.0
+
+**Streaming as an additive transport capability.** The client can now hand an
+open stream back to the caller instead of expecting one terminal response body.
+`@tahanabavi/typefetch-sse` is the first adapter to use the seam; the core stays
+transport-agnostic.
+
+- `TransportCapabilities.streaming` tells the client to skip the request timeout
+  for a wire whose adapter owns its own idle and retry timing.
+- `TransportDecoded.stream` tells the client the adapter already validates each
+  frame, so `endpoint.response.parse`, response wrappers and response transforms
+  are skipped — there is no single terminal body.
+- `RequestEvent` gains a `stream` member carrying `event`, `frames`, `id`,
+  `resumed`, `unknown`, `invalid` and `durationMs` for one frame. Instrumentation
+  wraps the stream transparently, so `close()`, `lastEventId`, `resumed` and
+  `closed` pass through, and the call settles with `success`/`error` when the
+  iterator ends, fails or closes.
+
+HTTP, gRPC and GraphQL are unchanged: both capabilities are optional and only
+read when set. See [`docs/releases/v2.2.0.md`](./docs/releases/v2.2.0.md) and
+[`@tahanabavi/typefetch-sse`](../sse).
 
 ---
 
@@ -752,6 +777,22 @@ export const contracts = {
       request: z.object({ id: z.string() }),
       response: User,
     },
+
+    // sse — needs @tahanabavi/typefetch-sse
+    streamChat: {
+      transport: 'sse',
+      method: 'POST',
+      path: '/chat/:id/stream',
+      request: z.object({
+        path: z.object({ id: z.string() }),
+        body: z.object({ prompt: z.string() }),
+      }),
+      events: {
+        token: z.object({ text: z.string() }),
+        done: z.object({ reason: z.string() }),
+      },
+      response: z.void(),
+    },
   },
 }
 ```
@@ -765,6 +806,7 @@ a transport never ships a byte of it:
 import { ApiClient } from '@tahanabavi/typefetch'
 import { graphqlTransport } from '@tahanabavi/typefetch-graphql'
 import { grpcTransport } from '@tahanabavi/typefetch-grpc'
+import { sseTransport } from '@tahanabavi/typefetch-sse'
 
 const client = new ApiClient(
   {
@@ -772,6 +814,7 @@ const client = new ApiClient(
     transports: [
       graphqlTransport({ url: 'https://api.example.com/graphql' }),
       grpcTransport({ baseUrl: 'https://grpc.example.com' }),
+      sseTransport(),
     ],
   },
   contracts
@@ -836,6 +879,13 @@ describeEndpoint(contracts.user.syncUser)
 A transport declares what it cannot do, so the client warns rather than silently
 doing nothing. `onUploadProgress` on a gRPC or GraphQL route logs a warning
 instead of leaving a progress bar frozen at zero.
+
+Streaming is declared through the same capability object. Setting
+`capabilities.streaming` delegates timing to the adapter — the client's
+`timeout` no longer aborts an open stream — and `decode()` returning
+`{ stream: true, ... }` tells the client not to run `endpoint.response.parse`,
+the response wrapper or response transforms on an iterator of frames. An adapter
+that validates frames itself handles both; everything else stays unchanged.
 
 ### `driver` — pinning the sender on an http route
 
@@ -1919,12 +1969,14 @@ function.
 ```ts
 const stop = client.instrument({
   on(event) {
-    // event.type: "start" | "success" | "error" | "progress"
+    // event.type: "start" | "success" | "error" | "progress" | "stream"
     // start:    { requestId, endpointId, method, url, input, timestamp }
     // success:  { requestId, endpointId, data, durationMs, fromMock }
     // error:    { requestId, endpointId, status?, error, durationMs }
     // progress: { requestId, endpointId, phase, loaded, total?, percent?,
     //             lengthComputable, durationMs }
+    // stream:   { requestId, endpointId, event, frames, id?, resumed?,
+    //             unknown?, invalid?, durationMs }
     console.log(event.type, event.endpointId)
   },
 })
@@ -1938,6 +1990,13 @@ stop() // detach later
 `onUploadProgress` / `onDownloadProgress` handler. Attaching instrumentation
 never causes progress tracking on its own — opening devtools must not change
 which transport a request uses or re-stream a body nobody asked to measure.
+
+`stream` events are emitted for each frame of a streaming transport (SSE
+today) as the consumer pulls it, correlated by the same `requestId`; the call's
+`success` or `error` settles when the iterator ends, fails or is closed. Like
+`progress`, frames are high-frequency observational data, not event-log rows:
+`type-devtools-core` routes them onto the progress channel so a stream occupies
+one timeline row whose summary updates in place.
 
 ### Runtime overrides
 

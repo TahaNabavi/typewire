@@ -185,6 +185,98 @@ describe('progress channel', () => {
   })
 })
 
+describe('stream frames on the progress channel', () => {
+  const start = {
+    type: 'start' as const,
+    requestId: 'tf_1',
+    endpointId: 'chat.stream',
+    method: 'POST' as const,
+    url: 'https://api.test/chat/stream',
+    transport: 'sse',
+    input: { prompt: 'hi' },
+    timestamp: 1,
+  }
+
+  it('replaces one stream entry per frame and keeps frames out of the event log', () => {
+    const bridge = new InspectorBridge()
+    const { client, emit } = fakeClient()
+    connectTypeFetch(client, bridge)
+
+    emit(start)
+    emit({
+      type: 'stream',
+      requestId: 'tf_1',
+      endpointId: 'chat.stream',
+      event: 'token',
+      frames: 1,
+      id: '1',
+      durationMs: 5,
+    })
+    emit({
+      type: 'stream',
+      requestId: 'tf_1',
+      endpointId: 'chat.stream',
+      event: 'token',
+      frames: 2,
+      id: '2',
+      resumed: true,
+      durationMs: 9,
+    })
+
+    expect(bridge.getSnapshot()).toHaveLength(1)
+    expect(bridge.getProgressSnapshot().get('http:tf_1')).toMatchObject({
+      phase: 'download',
+      loaded: 2,
+      lengthComputable: false,
+      stream: { event: 'token', frames: 2, id: '2', resumed: true },
+    })
+
+    emit({
+      type: 'success',
+      requestId: 'tf_1',
+      endpointId: 'chat.stream',
+      data: { frames: 2 },
+      durationMs: 20,
+      fromMock: false,
+    })
+
+    expect(bridge.getProgressSnapshot().size).toBe(0)
+  })
+
+  it('carries unknown and invalid frame markers', () => {
+    const bridge = new InspectorBridge()
+    const { client, emit } = fakeClient()
+    connectTypeFetch(client, bridge)
+
+    emit(start)
+    emit({
+      type: 'stream',
+      requestId: 'tf_1',
+      endpointId: 'chat.stream',
+      event: 'custom',
+      frames: 1,
+      unknown: true,
+      durationMs: 5,
+    })
+    expect(
+      bridge.getProgressSnapshot().get('http:tf_1')?.stream
+    ).toMatchObject({ event: 'custom', frames: 1, unknown: true })
+
+    emit({
+      type: 'stream',
+      requestId: 'tf_1',
+      endpointId: 'chat.stream',
+      event: 'token',
+      frames: 2,
+      invalid: true,
+      durationMs: 8,
+    })
+    expect(
+      bridge.getProgressSnapshot().get('http:tf_1')?.stream
+    ).toMatchObject({ event: 'token', frames: 2, invalid: true })
+  })
+})
+
 describe('selectEntries with progress', () => {
   const startEvent = {
     source: 'http' as const,
@@ -220,6 +312,24 @@ describe('selectEntries with progress', () => {
     const entry = selectEntries([startEvent])[0]!
 
     expect(entry.progress).toBeUndefined()
+  })
+
+  it('joins stream progress onto the matching entry', () => {
+    const streamProgress: InspectorProgress = {
+      phase: 'download',
+      loaded: 3,
+      lengthComputable: false,
+      ts: 7,
+      stream: { event: 'token', frames: 3, id: 'c', invalid: true },
+    }
+    const entry = selectEntries(
+      [{ ...startEvent, transport: 'sse' }],
+      new Map([['http:tf_1', streamProgress]])
+    )[0]!
+
+    expect(entry.transport).toBe('sse')
+    expect(entry.progress?.stream).toEqual(streamProgress.stream)
+    expect(entry.events).toHaveLength(1)
   })
 
   it('leaves unrelated entries alone', () => {
