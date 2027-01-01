@@ -1,6 +1,6 @@
 {
   "name": "@tahanabavi/typewire-offline",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": false,
   "description": "Persisted query cache and a durable mutation outbox for TypeWire: survive a reload, replay writes in order, and drain in exactly one tab.",
   "author": {
