@@ -3,7 +3,8 @@
 ![@tahanabavi/typewire-cli — one command, wired up: it reads your project, then asks what it needs](./docs/assets/typewire-cli-banner.png)
 
 Command-line tools for [TypeFetch](https://www.npmjs.com/package/@tahanabavi/typefetch)
-contracts — the contract test runner, scaffolding, and report generation.
+contracts - the contract test runner, scaffolding, API-surface snapshots, and
+breaking-change detection.
 
 ```bash
 npm i -D @tahanabavi/typewire-cli
@@ -35,12 +36,14 @@ and flags are unchanged.
 
 ## Commands
 
-| Command                          | Purpose                                                     |
-| -------------------------------- | ----------------------------------------------------------- |
-| `typewire init`                  | Read the project, ask what it needs, wire it up             |
-| `typewire test`                  | Run the contract tests declared on your endpoints (default) |
-| `typewire list`                  | Print every route in the contract, with its transport       |
-| `typewire release-doc <version>` | Scaffold a release note in `docs/releases`                  |
+| Command                          | Purpose                                                       |
+| -------------------------------- | ------------------------------------------------------------- |
+| `typewire init`                  | Read the project, ask what it needs, wire it up               |
+| `typewire test`                  | Run the contract tests declared on your endpoints (default)   |
+| `typewire list`                  | Print every route in the contract, with its transport         |
+| `typewire snapshot`              | Write a committed API-surface snapshot (`typewire.lock.json`) |
+| `typewire diff`                  | Compare the current contracts against a snapshot              |
+| `typewire release-doc <version>` | Scaffold a release note in `docs/releases`                    |
 
 ### `init`
 
@@ -123,7 +126,142 @@ npx typewire test --base-url https://staging.example.com --mode smoke
 
 `list` prints every route through the transport's own `describe()`, so a gRPC
 route shows `gRPC unary user.v1.UserService/GetUser` rather than an empty
-method/path — the CLI never reads transport-specific fields directly.
+method/path - the CLI never reads transport-specific fields directly.
+
+### `snapshot` and `diff`
+
+```bash
+npx typewire snapshot                   # writes typewire.lock.json
+npx typewire diff                       # compare working contracts to it
+npx typewire diff --baseline origin/main
+npx typewire diff --fail-on breaking --reporter github
+```
+
+`snapshot` serialises every endpoint's transport-neutral surface - id,
+transport/protocol/operation/target, auth, permission, request schema, response
+schema and error map - into a deterministic JSON document. Object keys, `required`
+lists, enums and union variants are sorted, `$schema` is stripped, and there is no
+timestamp or generator version, so committing the lockfile makes API-surface
+changes show up as a readable pull-request diff.
+
+Each endpoint uses `jsonSchemaOf` with `io: 'input'` for `request` and
+`io: 'output'` for `response`/`errors`; types with no JSON Schema representation
+are mapped to `{}` rather than making the whole snapshot fail. Routes go through
+`describeEndpoint`, so custom `typefetch.transports` describe non-HTTP routes too.
+The snapshot document is versioned:
+
+```json
+{
+  "version": 1,
+  "endpoints": {
+    "user.getUser": {
+      "transport": "http",
+      "protocol": "HTTP",
+      "operation": "GET",
+      "target": "/users/:id",
+      "request": { "type": "object", "properties": {}, "required": [] },
+      "response": { "type": "object", "properties": {}, "required": [] },
+      "errors": { "404": { "type": "object", "properties": {}, "required": [] } }
+    }
+  }
+}
+```
+
+`diff` compares the current contracts with that baseline and classifies changes
+from the **client's** point of view - a response-validating client breaks in ways
+a server-side differ does not report:
+
+| Change                                                    | Verdict  |
+| --------------------------------------------------------- | -------- |
+| endpoint removed, `path`/`method`/transport changed       | breaking |
+| new required field in `request`                           | breaking |
+| field removed from `request` or `response`                | breaking |
+| new variant added to a response enum                      | breaking |
+| response field made optional or nullable                  | breaking |
+| new optional field in `request`                           | safe     |
+| new field in `response`                                   | safe     |
+| `errors` entry added                                      | safe     |
+
+Enums and constraints are direction-aware: adding a request enum value is safe,
+adding a response enum value is breaking; tightening a request constraint is
+breaking, tightening a response constraint is safe. Annotation-only changes
+(`description`, `title`, `examples`, `default`) are ignored.
+
+| Flag                           | Meaning                                                       |
+| ------------------------------ | ------------------------------------------------------------- |
+| `-c, --config <path>`          | Config file path                                              |
+| `--project <a,b>`              | Only these projects (default: every project)                  |
+| `--mode <mode>`                | Passed to a function config                                   |
+| `--output <path>`              | `snapshot` only: write somewhere other than the lockfile path |
+| `--dry-run`                    | `snapshot` only: report what would change, write nothing      |
+| `--baseline <path\|git-ref>`   | `diff` only: snapshot file, or git ref containing the lockfile |
+| `--fail-on <none\|breaking\|any>` | `diff` only: default `breaking` (or `diff.failOn`)         |
+| `--reporter <default\|github>` | `diff` only: terminal output or GitHub annotations            |
+| `--json`                       | Print a stable JSON document instead of human output          |
+
+`--baseline origin/main` reads the configured lockfile path from `git show
+origin/main:<lockfile>` without checking the branch out - the review workflow.
+An explicit path is read from disk. A missing file/ref, malformed snapshot,
+unsupported snapshot version or unserialisable contract exits `2`; a failing
+diff exits `1`; clean runs exit `0`.
+
+Multi-project configs snapshot every project by default. A project's
+`diff.baseline` wins; otherwise the single-project default is
+`typewire.lock.json` and each named project in a multi-project config gets
+`typewire.<project>.lock.json` (`typewire.landing.lock.json`). Colliding target
+paths and `--output` across several projects are errors rather than silent
+overwrites. `snapshot` plans all targets before writing, so a failure leaves
+nothing half-written. `diff` checks every selected project and fails if any
+project exceeds its `failOn` threshold.
+
+`--json` schemas are stable and versioned:
+
+```json
+// typewire snapshot --json
+{
+  "version": 1,
+  "dryRun": false,
+  "snapshots": [
+    {
+      "project": "default",
+      "path": "typewire.lock.json",
+      "endpoints": 2,
+      "changed": true,
+      "written": true
+    }
+  ]
+}
+```
+
+```json
+// typewire diff --json
+{
+  "version": 1,
+  "projects": [
+    {
+      "project": "default",
+      "baseline": "typewire.lock.json",
+      "failOn": "breaking",
+      "findings": [
+        {
+          "severity": "breaking",
+          "kind": "response-enum-value-added",
+          "endpointId": "user.getUser",
+          "path": "response.role",
+          "message": "enum value \"guest\" added"
+        }
+      ],
+      "summary": { "breaking": 1, "safe": 0, "total": 1 },
+      "passed": false
+    }
+  ],
+  "summary": { "breaking": 1, "safe": 0, "total": 1 },
+  "passed": false
+}
+```
+
+`--reporter github` emits workflow annotations (`::error` for breaking,
+`::notice` for safe findings) with no color, suitable for CI logs.
 
 ## Config
 
@@ -152,6 +290,21 @@ and a project that only uses typefetch writes only that section. `lint` and
 
 Prefer `createClient` over `client`: it is what lets `--base-url` and `--token`
 reach the client, so one config serves local, staging and CI.
+
+`diff` settings can live at the top level or per project (project wins):
+
+```ts
+export default defineConfig({
+  typefetch: { contracts },
+  diff: {
+    baseline: 'typewire.lock.json', // snapshot path; default as described above
+    failOn: 'breaking', // none | breaking | any
+  },
+})
+```
+
+`diff.baseline` must be a non-empty path or git ref; an empty value is a config
+error pointing at `diff.baseline`.
 
 ### `transports`
 
@@ -212,6 +365,8 @@ typewire list                              # every project, labelled
 typewire test                              # every project; any failure fails the run
 typewire test --project admin              # just one
 typewire test --project dashboard,admin    # some
+typewire snapshot                          # one lockfile per project
+typewire diff                              # check every surface; any failure fails the run
 ```
 
 **Every project runs by default.** A CI gate that quietly checked one of three
@@ -265,11 +420,12 @@ So `--mode` can change the baseline or the report format without a second file.
 | Code | Meaning                                                          |
 | ---- | ---------------------------------------------------------------- |
 | `0`  | Success                                                          |
-| `1`  | Findings — tests failed, contracts have problems                 |
-| `2`  | Misconfiguration — the config is missing, invalid, or unreadable |
+| `1`  | Findings - tests failed, diff findings, contract problems        |
+| `2`  | Misconfiguration - config, baseline or snapshot missing/invalid  |
 
 A CI job that gates on findings needs to tell "your contracts have problems"
-apart from "your pipeline is broken".
+apart from "your pipeline is broken". Unreadable baselines, malformed snapshots
+and unsupported snapshot versions are misconfiguration (`2`), not findings.
 
 ## Exports
 
@@ -282,6 +438,15 @@ apart from "your pipeline is broken".
 | `TypeWireConfigError`               | Carries `exitCode: 2`                                    |
 | `runCli(argv)`                      | Run the CLI programmatically                             |
 | `writeReportFiles(report, path)`    | Write a report as `.md`, `.html` or `.json`              |
+| `buildSnapshot(contracts, transports?)` | Build the stable API-surface snapshot document       |
+| `serializeSnapshot(snapshot)`       | Canonical formatted snapshot JSON                        |
+| `parseSnapshot(raw, source)`        | Validate and parse a baseline snapshot                   |
+| `runSnapshotCommand(options)`       | Snapshot command implementation                          |
+| `diffSnapshots(baseline, current)`  | Semantic diff with `breaking`/`safe` findings            |
+| `hasFailingFindings(findings, failOn)` | Apply a `failOn` threshold                            |
+| `resolveBaseline(options)`          | Load a baseline from a file or git ref                   |
+| `runDiffCommand(options)`           | Diff command implementation                              |
+| `SnapshotError`                     | Snapshot/baseline failure; carries `exitCode: 2`         |
 
 ## License
 

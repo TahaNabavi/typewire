@@ -1,14 +1,14 @@
 # TypeWire — CLI & config (design)
 
-**Status:** design doc; steps 1–2 of §5 are built, the rest is still proposal.
+**Status:** design doc; steps 1–3 of §5 are built, the rest is still proposal.
 Companion to [`TRANSPORTS.md`](../packages/typefetch/docs/TRANSPORTS.md).
 The build order in §5 is the source of truth for what exists.
 
-The CLI exists today inside `@tahanabavi/typefetch` with six commands (`test`,
-`list`, `init`, `release-doc`, `help`, `version`) and a `typefetch.test.config.ts`
-file. This is the plan for splitting it out, generalising the config, and growing
-the command surface into the thing that actually makes contracts pay for
-themselves.
+The CLI exists today as `@tahanabavi/typewire-cli` with eight commands (`test`,
+`list`, `init`, `snapshot`, `diff`, `release-doc`, `help`, `version`) and
+`typewire.config.ts`. This is the design that split it out, generalised the
+config, and grew the command surface into the thing that actually makes
+contracts pay for themselves.
 
 ---
 
@@ -208,9 +208,9 @@ comparable, printable document without writing a schema walker.
 | `test`              | exists                  | contract test runner + report                      |
 | `list`              | exists                  | enumerate endpoints — no client required           |
 | `init`              | **rebuilt**             | detect the project, ask what it needs, scaffold it |
-| `release-doc`       | **implemented**         | release note scaffold — see the note below         |
-| **`diff`**          | **new — highest value** | breaking-change detection against a baseline       |
-| **`snapshot`**      | new                     | write `typewire.lock.json`                         |
+| `release-doc`       | **implemented**         | release note scaffold - see the note below         |
+| **`diff`**          | **implemented**         | breaking-change detection against a baseline       |
+| **`snapshot`**      | **implemented**         | write `typewire.lock.json`                         |
 | **`lint`**          | new                     | static contract validation                         |
 | **`mock`**          | new                     | local mock server from contracts                   |
 | **`explain <id>`**  | new                     | fully resolved route, including transport          |
@@ -265,6 +265,17 @@ That enum row is the sharp one. A server team adding an enum value considers it
 backward-compatible; for a response-validating client it is a production outage.
 Nothing else in the ecosystem catches that for them, and it is the single most
 convincing demo this tool can give.
+
+Shipped in `@tahanabavi/typewire-cli` 0.3.0. The snapshot document is versioned
+(`version: 1`), canonicalised for stable git diffs, and built with
+`jsonSchemaOf` (`io: 'input'` for requests, `'output'` for responses/errors).
+`--baseline` accepts either a snapshot file or a git ref (`origin/main` reads
+the configured lockfile path from that ref through `git show`). Multi-project
+configs use per-project baselines, default to `typewire.<project>.lock.json`
+when a named project in a multi-project config has no `diff.baseline`, check
+every project, and fail the command if any project fails. `--json` output
+schemas are documented in the package README and `releases/v0.3.0.md`; the
+`github` reporter emits workflow annotations.
 
 ### 3.2 `lint` — catch at CI what otherwise fails in prod
 
@@ -359,8 +370,9 @@ start rather than retrofitted:
    `extends` into a wholesale replace. It is prototype-_depth_ that identifies
    an object literal, not prototype identity.
 
-3. **`snapshot` + `diff`.** Built on `z.toJSONSchema()`. This is the feature that
-   earns the split.
+3. ~~**`snapshot` + `diff`.**~~ **Done.** Built on `jsonSchemaOf` (Standard
+   Schema introspection, Zod 4 under the hood). This is the feature that earns
+   the split - see the package's `v0.3.0.md` release notes.
 4. **`lint`**, sharing the diff's serialiser.
 5. **`doctor`**, **`explain`** — small, high leverage, both need the transport
    seam from `TRANSPORTS.md` step 2.

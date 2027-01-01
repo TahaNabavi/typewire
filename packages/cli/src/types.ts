@@ -6,7 +6,14 @@ import type {
 } from '@tahanabavi/typefetch'
 
 export type TypeFetchCliCommand =
-  'test' | 'list' | 'init' | 'release-doc' | 'help' | 'version'
+  | 'test'
+  | 'list'
+  | 'init'
+  | 'snapshot'
+  | 'diff'
+  | 'release-doc'
+  | 'help'
+  | 'version'
 
 export type ParsedCliArgs = {
   command: TypeFetchCliCommand
@@ -76,4 +83,22 @@ export type ReleaseDocCommandOptions = {
   version?: string
   outputDir?: string
   title?: string
+}
+
+export type SnapshotCommandOptions = {
+  config?: string
+  mode?: string
+  project?: string[]
+  output?: string
+  dryRun?: boolean
+  cwd?: string
+}
+
+export type DiffCommandOptions = {
+  config?: string
+  mode?: string
+  project?: string[]
+  baseline?: string
+  failOn?: 'none' | 'breaking' | 'any'
+  cwd?: string
 }

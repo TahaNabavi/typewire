@@ -13,6 +13,7 @@ export {
 } from './require'
 export { TypeWireConfigError } from './errors'
 export { mergeConfig } from './merge'
+export { DIFF_FAIL_ON } from './types'
 export { isLegacyShape, liftLegacyShape, normalizeConfig } from './normalize'
 export { parseJsonc } from './jsonc'
 export { readTsconfigAliases } from './tsconfig-paths'

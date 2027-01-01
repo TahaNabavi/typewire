@@ -438,13 +438,14 @@
         >
 
         <h1>
-          <span class="a">One command</span><span class="b">wired up</span>
+          <span class="a">Catch breaking</span><span class="b">API changes</span>
         </h1>
         <div class="rule"></div>
-        <div class="sub">It reads your project first.</div>
+        <div class="sub">Before they ship.</div>
         <div class="tag">
-          Framework, language, package manager, monorepo — detected, then
-          <code>typewire init</code> asks what you need and scaffolds it.
+          <code>typewire snapshot</code> commits the API surface.
+          <code>typewire diff</code> fails the pull request when a change breaks
+          clients - including the one a server-side differ misses.
         </div>
 
         <div class="feats">
@@ -458,14 +459,15 @@
                 stroke-linecap="round"
                 stroke-linejoin="round"
               >
-                <path d="m4 17 6-6-6-6" />
-                <path d="M12 19h8" />
+                <path d="M12 3 3 7l9 4 9-4-9-4Z" />
+                <path d="m3 12 9 4 9-4" />
+                <path d="m3 17 9 4 9-4" />
               </svg>
             </div>
             <div>
-              <div class="ttl">Detection is a default, never a decision</div>
+              <div class="ttl">A new response enum variant is breaking</div>
               <div class="dsc">
-                Everything found is <b>shown and overridable</b>
+                The client's validator rejects it - <b>caught before deploy</b>
               </div>
             </div>
           </div>
@@ -483,13 +485,15 @@
                   d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"
                 />
                 <path d="M14 2v6h6" />
+                <path d="M8 13h8" />
+                <path d="M8 17h5" />
               </svg>
             </div>
             <div>
-              <div class="ttl">One config for every package</div>
+              <div class="ttl">A lockfile reviewers can read</div>
               <div class="dsc">
-                <code>typewire.config.ts</code> — sections, <b>extends</b>,
-                tsconfig aliases
+                <code>typewire.lock.json</code> - canonical, versioned,
+                <b>no timestamps</b>
               </div>
             </div>
           </div>
@@ -510,9 +514,10 @@
               </svg>
             </div>
             <div>
-              <div class="ttl">Several APIs, one file</div>
+              <div class="ttl">Every surface, one command</div>
               <div class="dsc">
-                dashboard · admin · landing — each with its own client
+                <code>projects</code> and per-project baselines - any failure
+                fails the run
               </div>
             </div>
           </div>
@@ -530,9 +535,10 @@
               </svg>
             </div>
             <div>
-              <div class="ttl">A devDependency, never shipped</div>
+              <div class="ttl">CI-native from the start</div>
               <div class="dsc">
-                Which is what keeps <b>typefetch</b> at zero dependencies
+                <code>--json</code> ·
+                <code>--reporter github</code> · exit <b>0 / 1 / 2</b>
               </div>
             </div>
           </div>
@@ -545,86 +551,80 @@
           <div class="bar">
             <span class="dot r"></span><span class="dot y"></span
             ><span class="dot g"></span>
-            <span class="title">~/acme-shop · <b>npx typewire init</b></span>
-            <span class="badge0">● detected, then asked</span>
+            <span class="title"
+              >~/acme-shop — <b>typewire diff --baseline origin/main</b></span
+            >
+            <span class="badge0">exit 1 · breaking</span>
           </div>
           <div class="flow">
+            <div class="cmd">
+              <span class="p">$</span> typewire diff --baseline origin/main
+            </div>
             <div class="det">
-              <span class="dk">project</span><span class="dv">acme-shop</span>
-              <span class="dk">framework</span
-              ><span class="dv"><b>Next.js</b></span>
-              <span class="dk">language</span><span class="dv">TypeScript</span>
-              <span class="dk">installer</span
-              ><span class="dv"><b>pnpm</b></span> <span class="dk">source</span
-              ><span class="dv">src/</span>
+              <span class="dk">baseline</span
+              ><span class="dv">origin/main:typewire.lock.json</span>
+              <span class="dk">compared</span
+              ><span class="dv"><b>42</b> endpoints</span>
             </div>
 
-            <div class="q">What does this project need?</div>
-            <div class="opt lk">
-              <span class="n">•</span><span class="bx">[•]</span
-              ><span>typefetch — typed HTTP client</span>
-            </div>
-            <div class="opt on">
-              <span class="n">1</span><span class="bx">[✓]</span
-              ><span
-                >Query layer
-                <span class="hint">— caching, dedup, invalidation</span></span
+            <div class="q" style="color: #f87171">Breaking · 2</div>
+            <div class="opt lk" style="grid-template-columns: 22px 1fr">
+              <span class="bx" style="color: #f87171">✕</span>
+              <span
+                ><span style="color: #eef4fd">user.getUser</span>
+                <span class="hint">response.email removed</span></span
               >
             </div>
-            <div class="opt">
-              <span class="n">2</span><span class="bx">[ ]</span
-              ><span
-                >typesocket
-                <span class="hint">— typed WebSocket contracts</span></span
+            <div class="opt lk" style="grid-template-columns: 22px 1fr">
+              <span class="bx" style="color: #f87171">✕</span>
+              <span
+                ><span style="color: #eef4fd">user.getUser</span>
+                <span class="hint"
+                  >response.role enum gained "guest"</span
+                ></span
               >
             </div>
-            <div class="opt on">
-              <span class="n">3</span><span class="bx">[✓]</span
-              ><span
-                >Devtools panel
-                <span class="hint">— timeline + cache</span></span
+            <div class="q" style="color: #86efac; margin-top: 14px">
+              Safe · 1
+            </div>
+            <div class="opt on" style="grid-template-columns: 22px 1fr">
+              <span class="bx" style="color: #86efac">✓</span>
+              <span
+                ><span style="color: #eef4fd">user.listUsers</span>
+                <span class="hint">endpoint added</span></span
               >
-            </div>
-            <div class="opt">
-              <span class="n">4</span><span class="bx">[ ]</span
-              ><span>GraphQL transport</span>
-            </div>
-            <div class="opt">
-              <span class="n">5</span><span class="bx">[ ]</span
-              ><span>gRPC transport</span>
             </div>
           </div>
         </div>
 
         <div class="card" style="margin-top: auto">
           <div class="lbl" style="margin-bottom: 11px">
-            THE FRAMEWORK CHANGES WHAT IS GENERATED, NOT JUST WHERE
+            DIRECTION-AWARE SCHEMA DIFF — INPUT VS OUTPUT
           </div>
           <div class="code2">
-            <span class="st">"use client"</span>;&nbsp;&nbsp;<span class="cm"
-              >// Next.js only — without it the App Router fails to build</span
-            ><br />
-            <span class="kw">const</span> baseUrl = process.env.<span class="pr"
-              >NEXT_PUBLIC_API_URL</span
-            >;&nbsp;&nbsp;<span class="cm">// Vite: import.meta.env</span>
+            <span class="kw">"role"</span>: { <span class="pr">"enum"</span>:
+            [<span class="st">"admin"</span>, <span class="st">"guest"</span>,
+            <span class="st">"member"</span>] }<br />
+            <span class="cm"
+              >// sorted keys · new response variant = breaking for
+              readers</span
+            >
           </div>
         </div>
 
         <div class="card">
           <div class="row">
             <div class="cell">
-              <div class="k">list · lint · diff</div>
-              <div class="v">run with no API reachable — contracts only</div>
+              <div class="k">--baseline origin/main</div>
+              <div class="v">a file or a git ref, without checking it out</div>
             </div>
             <div class="cell">
-              <div class="k">--yes · --features</div>
-              <div class="v">
-                reproducible in CI, and it prints what it chose
-              </div>
+              <div class="k">--reporter github</div>
+              <div class="v">findings land inline on the pull request</div>
             </div>
             <div class="cell">
               <div class="k">exit 0 · 1 · 2</div>
-              <div class="v">ok · findings · misconfiguration</div>
+              <div class="v">clean · findings · misconfiguration</div>
             </div>
           </div>
         </div>

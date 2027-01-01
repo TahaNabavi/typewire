@@ -15,3 +15,19 @@ export class UsageError extends Error {
     this.name = 'UsageError'
   }
 }
+
+/**
+ * A snapshot could not be produced or its baseline could not be read.
+ *
+ * Kept separate from usage errors for clearer messages, but it shares exit
+ * code 2: a broken baseline or an unserialisable contract is configuration,
+ * not a finding in the API surface.
+ */
+export class SnapshotError extends Error {
+  readonly exitCode = 2
+
+  constructor(message: string) {
+    super(message)
+    this.name = 'SnapshotError'
+  }
+}

@@ -43,7 +43,7 @@ the types can't drift from what's validated at runtime. Everything ships under t
 | [`@tahanabavi/typefetch-grpc`](./packages/grpc)              | 📦 `0.1.0` | **gRPC** transport — Connect unary JSON by default, binary grpc-web behind a codec seam, no protobuf runtime.                                                              |
 | [`@tahanabavi/typefetch-sse`](./packages/sse)                | 🚧 `0.1.0` | **SSE** transport — typed Server-Sent Events over `fetch`: a schema per event name, async iteration, resume by `Last-Event-ID`. **Zero runtime dependencies.**           |
 | [`@tahanabavi/typefetch-encryption`](./packages/encryption)  | 📦 `0.1.0` | Field-level **encryption** middleware (AES · DES · RSA · Base64 · custom).                                                                                                 |
-| [`@tahanabavi/typewire-cli`](./packages/cli)                 | 📦 `0.1.0` | The **`typewire` CLI** — project-detecting `init` wizard, contract test runner, endpoint listing, one `typewire.config.ts` for every package.                              |
+| [`@tahanabavi/typewire-cli`](./packages/cli)                 | 📦 `0.1.0` | The **`typewire` CLI** — project-detecting `init` wizard, contract test runner, endpoint listing, `snapshot` + `diff` breaking-change gate, one `typewire.config.ts` for every package. |
 | [`@tahanabavi/typesocket`](./packages/typesocket)            | 📦 `2.2.0` | Contract-driven **Socket.IO / WebSocket** client — direction-tagged events, validated acks, middleware, queued emits, instrumentation.                                     |
 | [`@tahanabavi/typewire-nestjs`](./packages/nestjs)           | 📦 `4.0.0` | **NestJS** backend — serve the same contracts over **every wire**: REST, gRPC (Connect JSON), GraphQL and typesocket gateways (was `typefetch-nestjs`).                    |
 | [`@tahanabavi/typefetch-query-core`](./packages/query-core)  | 📦 `1.1.0` | Framework-agnostic **query engine** — cache, dedup, staleness, mutations, auto-invalidation.                                                                               |
@@ -211,7 +211,7 @@ flowchart TD
   C --> F["typefetch · contract client"]
   C --> S["typesocket · WS client"]
   C --> N["typewire-nestjs · server<br/>http · grpc · graphql · ws"]
-  C --> L["typewire-cli<br/>init · list · test"]
+  C --> L["typewire-cli<br/>init · list · test · snapshot · diff"]
   G["typefetch-grpc"] ==> F
   H["typefetch-graphql"] ==> F
   F --> Q["query-core → react<br/>cache · mutations · invalidation"]
@@ -286,7 +286,7 @@ Every PR that changes a package's source must include a changeset.
 - [x] **Standard Schema** — accept any Standard Schema validator (Zod 4, Valibot, ArkType, Effect) wherever a contract takes a schema, with zod still the default. S1–S4 shipped in the 2.1.0 family; S5 (the `/zod` subpath and optional peer) rides typefetch v3. Design in [`docs/SCHEMA.md`](./docs/SCHEMA.md)
 - [x] **`typefetch-sse`** — typed Server-Sent Events and HTTP streaming: a schema per event name, `AsyncIterable` responses, resume by `Last-Event-ID`. [`docs/SSE.md`](./docs/SSE.md) · [release notes](./packages/sse/docs/releases/v0.1.0.md)
 - [ ] **`typewire-offline`** — a persisted cache and a durable mutation outbox that survives a reload and replays in order on reconnect. Design in [`docs/OFFLINE.md`](./docs/OFFLINE.md)
-- [ ] `typewire snapshot` + `diff` — breaking-change detection against a committed API-surface lockfile
+- [x] `typewire snapshot` + `diff` - breaking-change detection against a committed API-surface lockfile. [release notes](./packages/cli/docs/releases/v0.3.0.md)
 - [ ] `typewire lint` · `doctor` · `explain` · `mock` · `generate openapi`
 - [ ] **`typewire generate mcp`** — the same contracts as an MCP tool server, so an agent calls the validated endpoint instead of a hand-written wrapper. Design in [`docs/MCP.md`](./docs/MCP.md)
 - [ ] `type-permission` client pre-flight middleware + Vue/React binding recipes

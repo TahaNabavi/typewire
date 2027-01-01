@@ -8,16 +8,22 @@ import {
   selectProjects,
 } from './config'
 import { runInit } from './init'
+import { runDiffCommand } from './diff'
 import { runReleaseDocCommand } from './release-doc'
+import { runSnapshotCommand } from './snapshot'
 import {
+  printDiffResult,
   printEndpointList,
   printHelp,
   printReleaseDoc,
   printReportSummary,
+  printSnapshotResult,
   printVersion,
 } from './print-result'
 import { createApiTestRunner } from '@tahanabavi/typefetch'
 import { writeReportFiles } from './node-reporter'
+import { UsageError } from './errors'
+import type { DiffReporter } from './print-result'
 import type { ResolvedProject, ResolvedTypeFetchSection } from './config'
 import type { CliResolvedOptions, ParsedCliArgs } from './types'
 import type {
@@ -81,8 +87,48 @@ export async function runCli(argv = process.argv): Promise<void> {
       return
     }
 
-    case 'test':
-    default: {
+    case 'snapshot': {
+      const result = await runSnapshotCommand({
+        config: getStringFlag(parsed, 'config'),
+        mode: getStringFlag(parsed, 'mode'),
+        project: getCsvFlag(parsed, 'project'),
+        output: getStringFlag(parsed, 'output'),
+        dryRun: getBooleanFlag(parsed, 'dryRun'),
+      })
+
+      if (getBooleanFlag(parsed, 'json')) {
+        console.log(JSON.stringify(result, null, 2))
+      } else {
+        printSnapshotResult(result)
+      }
+      return
+    }
+
+    case 'diff': {
+      const reporter = getDiffReporter(parsed)
+      const result = await runDiffCommand({
+        config: getStringFlag(parsed, 'config'),
+        mode: getStringFlag(parsed, 'mode'),
+        project: getCsvFlag(parsed, 'project'),
+        baseline: getStringFlag(parsed, 'baseline'),
+        failOn: getStringFlag(parsed, 'failOn') as
+          | 'none'
+          | 'breaking'
+          | 'any'
+          | undefined,
+      })
+
+      if (getBooleanFlag(parsed, 'json')) {
+        console.log(JSON.stringify(result, null, 2))
+      } else {
+        printDiffResult(result, { reporter })
+      }
+
+      if (!result.passed) process.exitCode = 1
+      return
+    }
+
+    case 'test': {
       const config = await loadConfigFor(parsed, 'test')
       const resolved = resolveCliOptions(parsed)
       const projects = selectProjects(config, getCsvFlag(parsed, 'project'))
@@ -134,6 +180,11 @@ export async function runCli(argv = process.argv): Promise<void> {
 
         if (report.summary.failed > 0) process.exitCode = 1
       }
+      return
+    }
+
+    default: {
+      throw new UsageError(`Unknown command: ${String(parsed.command)}`)
     }
   }
 }
@@ -144,6 +195,14 @@ function loadConfigFor(parsed: ParsedCliArgs, command: string) {
     mode: getStringFlag(parsed, 'mode'),
     command,
   })
+}
+
+function getDiffReporter(parsed: ParsedCliArgs): DiffReporter {
+  const value = getStringFlag(parsed, 'reporter') ?? 'default'
+  if (value === 'default' || value === 'github') return value
+  throw new UsageError(
+    `Invalid --reporter value "${value}". Expected default | github.`
+  )
 }
 
 function resolveCliOptions(parsed: ParsedCliArgs): CliResolvedOptions {

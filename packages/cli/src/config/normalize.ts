@@ -411,6 +411,18 @@ function validateDiff(
     )
   }
 
+  const baseline = (value as { baseline?: unknown }).baseline
+  if (
+    baseline !== undefined &&
+    (typeof baseline !== 'string' || baseline.trim().length === 0)
+  ) {
+    throw configError(
+      `${key}.baseline`,
+      `expected a non-empty path or git ref, received ${describeValue(baseline)}`,
+      path
+    )
+  }
+
   return value as ResolvedTypeWireConfig['diff']
 }
 

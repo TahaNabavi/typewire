@@ -5,6 +5,8 @@ const KNOWN_COMMANDS = new Set<TypeFetchCliCommand>([
   'test',
   'list',
   'init',
+  'snapshot',
+  'diff',
   'release-doc',
   'help',
   'version',
@@ -13,6 +15,7 @@ const KNOWN_COMMANDS = new Set<TypeFetchCliCommand>([
 const BOOLEAN_FLAGS = new Set([
   'help',
   'version',
+  'json',
   'include-destructive',
   'stop-on-fail',
   'force',
@@ -27,6 +30,7 @@ const ALIASES: Record<string, string> = {
   f: 'format',
   h: 'help',
   v: 'version',
+  j: 'json',
 }
 
 export function parseCliArgs(argv: string[]): ParsedCliArgs {
