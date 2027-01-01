@@ -30,18 +30,50 @@ export type {
   TypeWireConfig,
   TypeWireConfigInput,
 } from './config'
-export { UsageError } from './errors'
+export { SnapshotError, UsageError } from './errors'
 export { runReleaseDocCommand } from './release-doc'
 export type { ReleaseDocResult } from './release-doc'
 export { runInit } from './init'
 export type { InitOptions } from './init'
+export {
+  SNAPSHOT_VERSION,
+  buildSnapshot,
+  parseSnapshot,
+  runSnapshotCommand,
+  serializeSnapshot,
+} from './snapshot'
+export type {
+  ApiSnapshot,
+  SnapshotCommandResult,
+  SnapshotEndpoint,
+  SnapshotFileResult,
+  SnapshotSchema,
+} from './snapshot'
+export {
+  diffSnapshots,
+  hasFailingFindings,
+  resolveBaseline,
+  runDiffCommand,
+} from './diff'
+export type {
+  BaselineOptions,
+  DiffCommandResult,
+  DiffFinding,
+  DiffProjectResult,
+  DiffSeverity,
+  DiffSummary,
+  ResolvedBaseline,
+  SnapshotDiff,
+} from './diff'
 export { runCli } from './run-cli'
 export { writeReportFiles } from './node-reporter'
 export type {
   CliResolvedOptions,
+  DiffCommandOptions,
   InitCommandOptions,
   ParsedCliArgs,
   ReleaseDocCommandOptions,
+  SnapshotCommandOptions,
   TypeFetchCliCommand,
   TypeFetchCliTestConfig,
   TypeFetchClientLike,

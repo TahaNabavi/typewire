@@ -331,7 +331,18 @@ describe('typewire.config', () => {
       )
 
       await expect(loadTypeWireConfig({ cwd: root, onWarn })).rejects.toThrow(
-        /diff\.failOn — expected one of none \| breaking \| any/
+        /diff\.failOn[^\n]*expected one of none \| breaking \| any/
+      )
+    })
+
+    it('rejects an empty diff.baseline', async () => {
+      await write(
+        'typewire.config.ts',
+        `export default { diff: { baseline: "" }, typefetch: { contracts: {} } };`
+      )
+
+      await expect(loadTypeWireConfig({ cwd: root, onWarn })).rejects.toThrow(
+        /diff\.baseline[^\n]*expected a non-empty path or git ref/
       )
     })
 
