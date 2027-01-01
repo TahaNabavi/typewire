@@ -1,0 +1,51 @@
+{
+  "$schema": "../../../docs/docs.schema.json",
+  "documentsVersion": "0.0.0",
+  "summary": "Persisted query cache and a durable mutation outbox: survive reloads, replay writes in order, and drain in exactly one tab.",
+  "pages": [
+    {
+      "slug": "overview",
+      "title": "Overview",
+      "readme": true,
+      "intro": true,
+      "sections": ["Guarantee"],
+      "omit": ["Table of contents"]
+    },
+    {
+      "slug": "quick-start",
+      "title": "Quick start",
+      "readme": true,
+      "sections": ["Install", "Quick start"]
+    },
+    {
+      "slug": "persistence",
+      "title": "Persistence",
+      "readme": true,
+      "sections": ["Persistence"]
+    },
+    {
+      "slug": "outbox",
+      "title": "Outbox",
+      "readme": true,
+      "sections": ["Outbox", "Exactly one tab drains"]
+    },
+    {
+      "slug": "storage",
+      "title": "Storage adapters",
+      "readme": true,
+      "sections": ["Storage adapters"]
+    },
+    {
+      "slug": "failure-modes",
+      "title": "Failure modes",
+      "readme": true,
+      "sections": ["Failure modes"]
+    },
+    {
+      "slug": "api",
+      "title": "API reference",
+      "readme": true,
+      "sections": ["API reference", "Examples & release notes", "License"]
+    }
+  ]
+}
