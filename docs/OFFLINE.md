@@ -1,12 +1,15 @@
-# `typewire-offline` — persistence and a queue with an owner (design)
+# `typewire-offline` — persistence and a queue with an owner
 
 Two features that are usually sold as one and are not: **the cache survives a
 reload**, and **a write survives being made offline**. The first is a nice-to-have
 that makes a refresh stop flashing empty. The second is a correctness feature
 with sharp edges, and it is where offline-first apps quietly lose data.
 
-**Status: design, not implementation.** Roadmap row 13 in [`ROADMAP.md`](./ROADMAP.md).
-Depends on the leader primitive in [`SYNC.md`](./SYNC.md).
+**Status: shipped.** `@tahanabavi/typewire-offline` 0.1.0 implements O2–O5 —
+see the [release notes](../packages/offline/docs/releases/v0.1.0.md) and
+[README](../packages/offline/README.md). Roadmap row 13 in
+[`ROADMAP.md`](./ROADMAP.md). Depends on the leader primitive in
+[`SYNC.md`](./SYNC.md).
 
 ---
 
@@ -43,27 +46,32 @@ same document offline", the answer is a sync engine, and it is not this.
 ```txt
 packages/offline/
   src/
-    index.ts          persistQueryClient · createOutbox · types
+    index.ts          public exports
+    errors.ts         structural ErrorKind classifier
+    pattern.ts        include patterns, queue map, source lookup
     persist/
       dehydrate.ts    cache → records
       hydrate.ts      records → cache
       schedule.ts     debounce/throttle of writes
+      persist.ts      persistQueryClient wiring
     outbox/
       queue.ts        enqueue, order, drain
       entry.ts        the entry shape + state machine
       retry.ts        backoff, attempt accounting, dead-lettering
     storage/
       types.ts        StorageAdapter
+      backend.ts      serialised memory/local backend + transactions
       indexeddb.ts    the default
-      memory.ts       tests + SSR no-op
+      memory.ts       tests + SSR fallback
       local.ts        localStorage, for small caches only
+      quota.ts        quota-safe writes + cache-first eviction
 ```
 
 ```json
 { "package": "offline", "entry": "dist/index.mjs", "maxGzip": 5200 }
 ```
 
-Zero runtime dependencies. Peers: `@tahanabavi/typewire-query-core`, and
+Zero runtime dependencies. Peers: `@tahanabavi/typefetch-query-core`, and
 `@tahanabavi/typewire-sync` **optional** — without it the outbox still works, but
 only under the single-tab caveat in §6.
 
@@ -163,7 +171,7 @@ after the previous settles. A failure with a retryable `ErrorKind`
 and stays at the head. A failure with a terminal kind (`invalid_argument`,
 `permission_denied`, `not_found`, `already_exists`) does **not** block the queue
 forever — it goes to `onConflict`, whose return value decides: `"retry"`,
-`"drop"`, or `"replace"` with new input.
+`"drop"`, or `{ replace: newInput }`.
 
 **Wake-up** is `online` events plus a probe, not `navigator.onLine` alone —
 `onLine` reports whether there is a network, not whether the API answers, and a
@@ -281,24 +289,24 @@ side.
 | #   | Milestone                             | Contains                                                                                                           |
 | --- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | O1  | query-core seams                      | `gate`, `updatedAt`, `sources`, `reason` — shared with `typewire-sync`, released once. **Done** (query-core 1.2.0) |
-| O2  | `StorageAdapter` + IndexedDB + memory | testable in Node, no browser                                                                                       |
-| O3  | `persistQueryClient`                  | dehydrate, hydrate, throttle, version/`maxAge` guards                                                              |
-| O4  | Outbox                                | entry state machine, ordering, backoff, dead-lettering, `onConflict`                                               |
-| O5  | Optimistic patches + leader drain     | §6 and §7, the parts that need `typewire-sync`                                                                     |
+| O2  | `StorageAdapter` + IndexedDB + memory | testable in Node, no browser — **Done**                                                                            |
+| O3  | `persistQueryClient`                  | dehydrate, hydrate, throttle, version/`maxAge` guards — **Done**                                                   |
+| O4  | Outbox                                | entry state machine, ordering, backoff, dead-lettering, `onConflict` — **Done**                                    |
+| O5  | Optimistic patches + leader drain     | §6 and §7, the parts that need `typewire-sync` — **Done**                                                          |
 
 O3 is shippable alone and is what most users will actually install.
 
-## 12. Open questions
+## 12. Open questions — resolved in 0.1.0
 
-1. **Does `enqueue` belong on the outbox or on the mutation observer?** A
-   `queued: true` option on `watchMutation` would read better at the call site,
-   but it puts an offline concern into query-core's API — which design law 2
-   exists to prevent.
-2. **Idempotency key transport.** An `Idempotency-Key` header is the HTTP
-   convention; gRPC and GraphQL have no equivalent. Per-transport, via the
-   adapter's `build()`, or a contract-declared field?
-3. **Does the cache persist per user?** The storage key namespace needs the
-   session identity, and this package does not know it. Probably a required
-   `namespace` option — which also solves the shared-machine problem in §4.
-4. **Background Sync API.** It would let a drain happen with no tab open at all,
-   and it exists only in Chromium. Worth a seam, or out of scope for good?
+1. **Does `enqueue` belong on the outbox or on the mutation observer?** On the
+   outbox. query-core stays untouched; `outbox.enqueue` carries the explicit
+   optimistic draft. Gate interception handles the invisible offline path.
+2. **Idempotency key transport.** The outbox calls
+   `source(input, { idempotencyKey: entry.id })`; forwarding it to an HTTP
+   header, gRPC metadata or a contract field remains per-transport and is
+   documented in the README. A server that ignores it sees duplicates.
+3. **Does the cache persist per user?** `namespace` is optional (default
+   `typewire-offline`) and separates cache and outbox prefixes; the app supplies
+   the session identity when caches must not cross users on a shared machine.
+4. **Background Sync API.** Out of scope for 0.1.0. Drains wake on `online`
+   events, retry timers and the injectable `probe()` while a tab is open.

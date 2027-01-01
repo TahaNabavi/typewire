@@ -1,0 +1,73 @@
+{
+  "name": "@tahanabavi/typewire-offline",
+  "version": "0.0.0",
+  "private": false,
+  "description": "Persisted query cache and a durable mutation outbox for TypeWire: survive a reload, replay writes in order, and drain in exactly one tab.",
+  "author": {
+    "name": "Taha Nabavi",
+    "email": "sayyedtahanabavi@gmail.com",
+    "url": "https://www.tahanabavi.ir"
+  },
+  "license": "MIT",
+  "keywords": [
+    "typewire",
+    "offline",
+    "persistence",
+    "outbox",
+    "indexeddb",
+    "localstorage",
+    "query",
+    "cache",
+    "type-safe"
+  ],
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage"
+  },
+  "peerDependencies": {
+    "@tahanabavi/typefetch-query-core": "^1.2.0",
+    "@tahanabavi/typewire-sync": "^0.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@tahanabavi/typewire-sync": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@tahanabavi/typefetch-query-core": "workspace:*",
+    "@tahanabavi/typewire-sync": "workspace:*",
+    "@types/node": "^24.3.0",
+    "ts-node": "^10.9.2",
+    "tsup": "^8.5.0",
+    "typescript": "^5.9.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TahaNabavi/typewire.git",
+    "directory": "packages/offline"
+  },
+  "bugs": {
+    "url": "https://github.com/TahaNabavi/typewire/issues"
+  },
+  "homepage": "https://typewire.tahanabavi.ir/docs/typewire-offline",
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -52,14 +52,15 @@ the types can't drift from what's validated at runtime. Everything ships under t
 | [`@tahanabavi/type-devtools`](./packages/devtools)           | 📦 `1.1.0` | **React inspector panel** — timeline badged by wire, normalized failure kinds, live transfer bars, query cache, override editor, colored JSON tree. Renders any bridge.    |
 | [`@tahanabavi/type-permission`](./packages/permission)       | 📦 `0.1.0` | **Framework-less** capability permissions — one shared bit map, evaluated identically on client and server; layered resolution, codecs, lock file, optional contract link. |
 | [`@tahanabavi/typewire-sync`](./packages/sync)               | 🚧 `0.1.0` | **Cross-tab** mirror, lock and leader primitives — one browser, many tabs, over replaceable channel and lock adapters, with a `syncQueryClient` binding.                   |
+| [`@tahanabavi/typewire-offline`](./packages/offline)         | 🚧 `0.1.0` | **Persisted cache + durable outbox** — the cache survives a reload, offline mutations replay in order with a stable `Idempotency-Key`, one leader tab drains. **Zero runtime dependencies.** |
 
 📦 = the version on npm today; 🚧 = implemented here, awaiting its first publish.
 Every package in the table is published or queued for publication, and the
 workspace version never trails the registry version, which is what `pnpm verify`
 and the site's registry check assert rather than claim.
 
-> `typewire-offline` and more are on the
-> [roadmap](#roadmap), each specified before it is built.
+> More packages are on the [roadmap](#roadmap), each specified before it is
+> built.
 
 ## Quick start
 
@@ -285,8 +286,8 @@ Every PR that changes a package's source must include a changeset.
 - [x] **`typewire-sync`** — cross-tab coordination: mirrored cache writes, cross-tab single-flight, and one leader tab owning the socket. [`docs/SYNC.md`](./docs/SYNC.md) · [release notes](./packages/sync/docs/releases/v0.1.0.md)
 - [x] **Standard Schema** — accept any Standard Schema validator (Zod 4, Valibot, ArkType, Effect) wherever a contract takes a schema, with zod still the default. S1–S4 shipped in the 2.1.0 family; S5 (the `/zod` subpath and optional peer) rides typefetch v3. Design in [`docs/SCHEMA.md`](./docs/SCHEMA.md)
 - [x] **`typefetch-sse`** — typed Server-Sent Events and HTTP streaming: a schema per event name, `AsyncIterable` responses, resume by `Last-Event-ID`. [`docs/SSE.md`](./docs/SSE.md) · [release notes](./packages/sse/docs/releases/v0.1.0.md)
-- [ ] **`typewire-offline`** — a persisted cache and a durable mutation outbox that survives a reload and replays in order on reconnect. Design in [`docs/OFFLINE.md`](./docs/OFFLINE.md)
-- [x] `typewire snapshot` + `diff` - breaking-change detection against a committed API-surface lockfile. [release notes](./packages/cli/docs/releases/v0.3.0.md)
+- [x] **`typewire-offline`** — a persisted cache and a durable mutation outbox that survives a reload and replays in order on reconnect. [`docs/OFFLINE.md`](./docs/OFFLINE.md) · [release notes](./packages/offline/docs/releases/v0.1.0.md)
+- [x] `typewire snapshot` + `diff` — breaking-change detection against a committed API-surface lockfile. [release notes](./packages/cli/docs/releases/v0.3.0.md)
 - [ ] `typewire lint` · `doctor` · `explain` · `mock` · `generate openapi`
 - [ ] **`typewire generate mcp`** — the same contracts as an MCP tool server, so an agent calls the validated endpoint instead of a hand-written wrapper. Design in [`docs/MCP.md`](./docs/MCP.md)
 - [ ] `type-permission` client pre-flight middleware + Vue/React binding recipes
