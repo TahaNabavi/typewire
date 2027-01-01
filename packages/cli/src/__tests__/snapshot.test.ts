@@ -279,6 +279,7 @@ describe('diff command', () => {
     expect(result.summary).toEqual({ breaking: 0, safe: 0, total: 0 })
   })
 
+  // Three config loads via jiti; cold CI runners can exceed the 5s default.
   it('honours --fail-on for safe-only changes', async () => {
     // Baseline only carries the endpoint under test, so the added response
     // field is the single difference.
@@ -317,7 +318,7 @@ describe('diff command', () => {
       failOn: 'none',
     })
     expect(none.passed).toBe(true)
-  })
+  }, 20_000)
 
   it('rejects an invalid --fail-on before reading config or baseline', async () => {
     const error = await runDiffCommand({
